@@ -2,6 +2,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
+<meta name="theme-color" content="#2a7363">
 <title>Review Assistant Prototype</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -290,6 +291,18 @@ input.switch:checked:active::after { transform: translateX(15px); }
   .device { --top: var(--safe-top); }
   .phone-only { display: block; }
 }
+/* iOS Safari keeps the page between its own bars and tints the strips outside it from the page: the
+   canvas colour below, and a fixed element at the top edge. Both follow the screen being shown. */
+:root { --sky: #2a7363; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --sky: #123229; } }
+:root[data-theme="dark"] { --sky: #123229; }
+.edge { display: none; }
+@media (max-width: 560px) {
+  html, body { background-color: var(--bg); }
+  .edge { display: block; position: fixed; z-index: 1; top: 0; left: 0; right: 0; height: 28px; background-color: var(--bg); pointer-events: none; -webkit-mask-image: linear-gradient(#000 20%, transparent); mask-image: linear-gradient(#000 20%, transparent); } /* taste-skill-ignore: a mask that fades the top tint into the picture */
+  body:has(#app.landing) .edge { background-color: var(--sky); }
+  body:has(#app:not(.landing)) .edge, body:has(.sheet:not([hidden])) .edge, body:has(#mgmt:not([hidden])) .edge { display: none; }
+}
 @media (prefers-reduced-motion: reduce) {
   .rise, .toast, #draft.fresh-text, .flight img, .page.fresh .hero, .page.fresh #remind-slot, .app.landing .bar { animation: fade .2s ease both; }
   .tick circle, .tick path { animation: none; }
@@ -305,6 +318,7 @@ input.switch:checked:active::after { transform: translateX(15px); }
   .option, .list, .chip, .field, .draft { outline: 1px solid var(--label-2); }
 }
 </style>
+<div class="edge" aria-hidden="true"></div>
 
 <div class="stage">
   <div class="device" id="device">
@@ -531,6 +545,12 @@ function title() {
   if (view === "private") return "Sorry it fell short.";
   return entry === "room" ? "How's your stay?" : "How was your stay?";
 }
+/* Browsers that read theme-color get the colour at the top of the current screen. */
+function tintBrowser() {
+  const css = getComputedStyle(document.documentElement);
+  $('meta[name="theme-color"]').content = css.getPropertyValue(view === "start" ? "--sky" : "--bg").trim();
+}
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", tintBrowser);
 function setView(next) {
   const hero = $("#hero"), page = $("#page"), stars = $("#stars");
   const before = hero.hidden ? null : stars.getBoundingClientRect().top;
@@ -541,6 +561,7 @@ function setView(next) {
   page.classList.toggle("fresh", view === "start");
   const landing = view === "start";
   $("#app").classList.toggle("landing", landing); $("#device").classList.toggle("landing", landing);
+  tintBrowser();
   $("#title").textContent = title();
   ["choose", "private", "sent", "shared"].forEach(n => {
     const el = $("#v-" + n), on = view === n;
