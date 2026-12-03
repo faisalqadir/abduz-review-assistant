@@ -1,0 +1,1109 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Review Assistant Prototype</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;1,400&family=Jost:wght@400;500&display=swap">
+<style>
+/* One page + one sheet. iOS structure, shape and motion; The Abduz Brand System on top of it:
+   colour, Cormorant Garamond + Jost, the gold wordmark, the cranes and gold list separators.
+   Day is cream and white with Abduz Green; Night is logo black with cream and logo gold. */
+:root {
+  --brand-green: #006a54; --brand-brown: #8f6b47; --brand-ochre: #cd8e48; --brand-cream: #ece9de;
+  --logo-gold: #bd9b42; --logo-black: #1a1a18; --mural-green: #115e4c; --flight-ground: #f4f4ed;
+  /* Abduz Earth is 3.96:1 on cream, so small secondary text uses a darker step of it (5.1:1). */
+  --earth-text: #785b3e;
+
+  --stage: #dcd8c9; --bg: var(--brand-cream); --card: #ffffff; --label: var(--logo-black); --label-2: var(--earth-text);
+  --sep: rgb(189 155 66 / .48); --fill: rgb(143 107 71 / .12); --fill-press: rgb(143 107 71 / .24);
+  --tint: var(--brand-green); --tint-fill: var(--brand-green); --on-tint: #ffffff; --tint-soft: rgb(0 106 84 / .11);
+  --star: var(--brand-green); --star-off: var(--brand-brown); --ok: var(--brand-green);
+  --material: rgb(255 255 255 / .82); --sheet-bg: var(--brand-cream); --sheet-card: #ffffff; --sheet-bar-bg: #ffffff;
+  --knob: #ffffff; --knob-edge: rgb(143 107 71 / .5); --frame: var(--logo-black);
+  --font: "Jost", "Futura", "Century Gothic", Arial, sans-serif;
+  --display: "Cormorant Garamond", "Cormorant", Georgia, serif;
+  --safe-top: env(safe-area-inset-top, 0px);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --stage: #0f0f0e; --bg: var(--logo-black); --card: #272724; --label: var(--brand-cream); --label-2: rgb(236 233 222 / .72);
+    --sep: rgb(189 155 66 / .36); --fill: rgb(236 233 222 / .1); --fill-press: rgb(236 233 222 / .22);
+    --tint: var(--logo-gold); --tint-fill: var(--logo-gold); --on-tint: var(--logo-black); --tint-soft: rgb(189 155 66 / .13);
+    --star: var(--logo-gold); --star-off: var(--brand-brown); --ok: var(--logo-gold);
+    --material: rgb(39 39 36 / .84); --sheet-bg: #222220; --sheet-card: #2e2e2a; --sheet-bar-bg: #181816;
+    --knob: var(--brand-cream); --knob-edge: transparent; --frame: #3a3a37;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+    --stage: #0f0f0e; --bg: var(--logo-black); --card: #272724; --label: var(--brand-cream); --label-2: rgb(236 233 222 / .72);
+    --sep: rgb(189 155 66 / .36); --fill: rgb(236 233 222 / .1); --fill-press: rgb(236 233 222 / .22);
+    --tint: var(--logo-gold); --tint-fill: var(--logo-gold); --on-tint: var(--logo-black); --tint-soft: rgb(189 155 66 / .13);
+    --star: var(--logo-gold); --star-off: var(--brand-brown); --ok: var(--logo-gold);
+    --material: rgb(39 39 36 / .84); --sheet-bg: #222220; --sheet-card: #2e2e2a; --sheet-bar-bg: #181816;
+    --knob: var(--brand-cream); --knob-edge: transparent; --frame: #3a3a37;
+    color-scheme: dark;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { height: 100%; margin: 0; }
+body { background: var(--stage); color: var(--label); font-family: var(--font); font-size: 17px; line-height: 1.35; -webkit-font-smoothing: antialiased; }
+button, input, textarea { font: inherit; color: inherit; }
+button, a, label { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+button { cursor: pointer; }
+a { color: var(--tint); text-decoration: none; }
+h1, h2, h3, p, ol, figure { margin: 0; }
+h1, h2, h3, b { font-weight: 500; }
+:focus-visible { outline: 3px solid var(--tint); outline-offset: 2px; }
+
+.stage { min-height: 100%; display: flex; align-items: center; justify-content: center; gap: 48px; padding: 20px 16px; }
+.device { position: relative; width: 390px; height: min(844px, calc(100vh - 40px)); min-height: 680px; flex: none; overflow: hidden; overflow: clip; border: 11px solid var(--frame); border-radius: 58px; background: var(--bg); isolation: isolate; }
+
+.statusbar { position: absolute; z-index: 40; top: 0; left: 0; right: 0; height: 47px; display: flex; align-items: center; justify-content: space-between; padding: 4px 30px 0 40px; font-size: 15px; font-weight: 500; pointer-events: none; }
+.island { position: absolute; left: 50%; top: 9px; width: 112px; height: 31px; border-radius: 20px; background: #000; transform: translateX(-50%); }
+
+.app { position: absolute; inset: 0; background: var(--bg); overflow: hidden; transform-origin: 50% 0; }
+.page { height: 100%; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 22px; padding: calc(var(--top, 47px) + 34px) 20px calc(var(--bar-h, 0px) + 20px); }
+.page > * { flex: none; }
+
+.hero { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 8px; will-change: transform; }
+
+/* Wordmark: gold, 150px wide, with clear space of one letter height (34px) around it. */
+.brand { display: flex; justify-content: center; margin-bottom: 12px; }
+.wordmark { display: block; width: 150px; height: auto; aspect-ratio: 381 / 88.5; }
+
+/* ---------- Landing screen: the brand's thangka cloth, and one native sheet in the thumb's reach ---------- */
+.app.landing, .device.landing { background: var(--mural-green) url("assets/thangka-teal.webp") center top / cover; }
+.device.landing .statusbar { color: var(--brand-cream); }
+/* By night the cloth is turned down so the sheet and the gold carry the screen. */
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) :is(.app, .device).landing { background-color: #6f6f6b; background-blend-mode: multiply; } }
+:root[data-theme="dark"] :is(.app, .device).landing { background-color: #6f6f6b; background-blend-mode: multiply; }
+.device.landing:has(#mgmt:not([hidden])) .statusbar { color: var(--label); }
+.page.fresh { gap: 0; padding-inline: 0; padding-bottom: var(--bar-h, 0px); }
+.page.fresh .brand { flex: 1 0 auto; min-height: 132px; align-items: center; margin: -8px 0 16px; animation: fade .8s ease both; }
+/* The first screen sets the logo as a lockup in the public version's spot: emblem, a fine line, wordmark.
+   --w is the wordmark's width, shrunk when the screen is short; the other measures follow the designer's reference. */
+.lockup { --w: clamp(100px, min(26.5vh, calc((100vh - 384px) / 1.32)), 215px); display: none; flex-direction: column; align-items: center; }
+@media (min-width: 561px) { .lockup { --w: clamp(100px, calc((clamp(680px, 100vh - 40px, 844px) - 470px) / 1.32), 215px); } }
+.lockup img { display: block; height: auto; }
+.lockup .mark { width: calc(var(--w) * .46); aspect-ratio: 176 / 208; }
+.lockup .stem { width: 1px; height: calc(var(--w) * .36); margin: calc(var(--w) * .07) 0 calc(var(--w) * .1); background: var(--logo-gold); } /* taste-skill-ignore: the designer's logo lockup has this line */
+.lockup .name { width: var(--w); aspect-ratio: 381 / 88.5; }
+.page.fresh > .brand > .wordmark { display: none; }
+.page.fresh .lockup { display: flex; }
+/* With the reminder card open the sheet is taller, so the lockup steps down to make room. */
+.page.fresh:has(#remind-phone) .lockup { --w: min(150px, 18vh); }
+.page.fresh .hero, .page.fresh #remind-slot, .app.landing .bar { background: var(--bg); animation: sheet-up .6s cubic-bezier(.2,.85,.2,1) both; }
+.page.fresh .hero { padding: 28px 20px 12px; border-radius: 28px 28px 0 0; }
+.page.fresh #remind-slot { margin-top: -1px; padding: 1px 20px 4px; }
+.page.fresh #remind-slot[hidden] + * { margin: 0; }
+.page.fresh .stars { padding-top: 10px; }
+.remind-btn { width: 100%; }
+.remind-btn svg { width: 19px; height: 19px; }
+@keyframes sheet-up { from { transform: translateY(64px); opacity: 0; } }
+
+/* Crane in flight, as a framed card on the thank-you screen. It glides in heading into the page. */
+.flight { align-self: stretch; aspect-ratio: 960 / 672; overflow: hidden; border-radius: 20px; background: var(--flight-ground); margin-bottom: 8px; }
+.flight img { display: block; width: 100%; height: 100%; object-fit: contain; animation: glide 1.6s cubic-bezier(.16,.8,.24,1) both, bob 1.8s ease-in-out 1.6s 4 alternate; }
+@keyframes glide { from { opacity: 0; transform: translate(-36%, 9%); } }
+@keyframes bob { to { transform: translateY(-2.5%); } }
+
+h1 { font-family: var(--display); font-size: 2.5rem; line-height: 1.08; text-wrap: balance; }
+h1:focus, h2:focus { outline: none; }
+.sub { color: var(--label-2); text-wrap: pretty; max-width: 30ch; }
+
+.stars { display: flex; justify-content: center; touch-action: pan-y; padding: 6px 0 0; user-select: none; -webkit-user-select: none; }
+.star { width: 56px; height: 58px; border: 0; background: none; padding: 7px; color: var(--star-off); border-radius: 14px; }
+.star svg { width: 100%; height: 100%; display: block; transition: transform .22s cubic-bezier(.2,.8,.2,1); pointer-events: none; }
+.star path { fill: transparent; stroke: currentColor; stroke-width: 1.5; stroke-linejoin: round; transition: fill .12s ease-out; }
+.star.on { color: var(--star); }
+.star.on path { fill: currentColor; }
+.star.press svg { transform: scale(1.18); }
+.star-label { min-height: 1.5em; font-family: var(--display); font-style: italic; font-size: 1.375rem; line-height: 1.5; color: var(--label-2); }
+
+.view { display: flex; flex-direction: column; gap: 14px; }
+.rise { animation: rise .38s .18s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes rise { from { opacity: 0; transform: translateY(18px); } }
+
+/* Two equal ways to post: same surface, same button style, same height. */
+.options { display: grid; grid-auto-rows: 1fr; gap: 12px; }
+.option { background: var(--card); border-radius: 20px; padding: 16px; display: flex; flex-direction: column; justify-content: space-between; gap: 14px; }
+.option-head { display: flex; gap: 12px; align-items: flex-start; }
+.glyph { flex: none; width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; background: var(--tint-soft); color: var(--tint); }
+.glyph svg { width: 20px; height: 20px; }
+.option h2 { font-family: var(--display); font-size: 1.5rem; line-height: 1.15; }
+.option p { font-size: .9375rem; color: var(--label-2); margin-top: 3px; text-wrap: pretty; }
+.option-actions { display: flex; gap: 8px; }
+.option-actions .btn { flex: 1; min-width: 0; }
+
+.btn { min-height: 50px; padding: 0 18px; border: 0; border-radius: 14px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; font-weight: 500; text-align: center; transition: transform .25s cubic-bezier(.2,.8,.2,1), opacity .2s, background-color .12s; }
+.btn.filled { background: var(--tint-fill); color: var(--on-tint); }
+.btn.tinted { background: var(--tint-soft); color: var(--tint); }
+.btn:active, .chip:active, .person:active .face { transform: scale(.965); transition-duration: .06s; }
+.btn:active { opacity: .85; }
+.btn[aria-disabled="true"] { background: var(--fill); color: var(--label-2); }
+.link { border: 0; background: none; color: var(--tint); min-height: 44px; padding: 0 4px; font-weight: 500; display: inline-flex; align-items: center; gap: 6px; border-radius: 8px; }
+.link:active { opacity: .5; }
+.link:disabled { color: var(--label-2); opacity: .6; cursor: default; }
+
+.list { background: var(--card); border-radius: 16px; overflow: hidden; }
+.cell { position: relative; width: 100%; min-height: 60px; display: flex; align-items: center; gap: 12px; padding: 10px 16px; border: 0; background: none; text-align: left; }
+.list > * + * { box-shadow: inset 0 1px 0 var(--sep); } /* taste-skill-ignore: iOS grouped-list separator, drawn in the brand's gold */
+#remind-slot { scroll-margin-bottom: calc(var(--bar-h, 0px) + 12px); }
+button.cell:active { background: var(--fill); }
+.cell-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.cell-text b { line-height: 1.3; }
+.cell-text small { font-size: .875rem; color: var(--label-2); line-height: 1.35; }
+.chev { color: var(--label-2); transition: transform .25s cubic-bezier(.2,.8,.2,1); flex: none; }
+[aria-expanded="true"] .chev { transform: rotate(90deg); }
+
+input.switch { appearance: none; -webkit-appearance: none; flex: none; width: 51px; height: 31px; margin: 0; border: 0; border-radius: 999px; background: var(--fill-press); position: relative; cursor: pointer; transition: background-color .22s; }
+input.switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; border-radius: 50%; background: var(--knob); border: 1px solid var(--knob-edge); transition: transform .32s cubic-bezier(.3,1.25,.5,1), width .15s; }
+input.switch:active::after { width: 32px; }
+input.switch:checked { background: var(--tint-fill); }
+input.switch:checked::after { transform: translateX(20px); background: var(--on-tint); border-color: transparent; }
+input.switch:checked:active::after { transform: translateX(15px); }
+
+.section { font-size: 1.0625rem; margin-top: 4px; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { min-height: 44px; padding: 0 16px; border: 0; border-radius: 999px; background: var(--card); font-size: .9375rem; transition: transform .25s cubic-bezier(.2,.8,.2,1), background-color .15s, color .15s; }
+.chip[aria-pressed="true"] { background: var(--tint-fill); color: var(--on-tint); }
+
+.people { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; margin: 0 -20px; padding: 3px 16px; scroll-padding: 16px; scroll-snap-type: x proximity; }
+.people::-webkit-scrollbar { display: none; }
+.person { flex: none; width: 84px; border: 0; background: none; padding: 2px 0; display: flex; flex-direction: column; align-items: center; gap: 4px; scroll-snap-align: start; border-radius: 12px; }
+.face { position: relative; width: 56px; height: 56px; border-radius: 50%; background: var(--card); display: grid; place-items: center; font-family: var(--display); font-size: 1.625rem; font-weight: 500; color: var(--label-2); transition: transform .25s cubic-bezier(.2,.8,.2,1); }
+.person[aria-pressed="true"] .face { outline: 3px solid var(--tint-fill); color: var(--tint); }
+/* Selected tick: a filled dot with a drawn check. */
+.person[aria-pressed="true"] .face::after { content: ""; position: absolute; right: -3px; bottom: -3px; width: 22px; height: 22px; border-radius: 50%; background: var(--tint-fill); }
+.person[aria-pressed="true"] .face::before { content: ""; position: absolute; z-index: 1; right: 4px; bottom: 7px; width: 9px; height: 5px; border: solid var(--on-tint); border-width: 0 0 2px 2px; transform: rotate(-45deg); }
+.face img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; display: block; }
+.person b { font-size: .8125rem; max-width: 100%; overflow-wrap: anywhere; line-height: 1.2; text-align: center; }
+.person small { font-size: .75rem; color: var(--label-2); line-height: 1.2; text-align: center; }
+.cell.people-cell { padding: 10px 0; }
+.cell.remind-go { flex-direction: column; align-items: stretch; padding-block: 12px; }
+.people-cell .people { margin: 0; width: 100%; padding: 3px 10px; }
+.people-cell .face { background: var(--fill); }
+
+.field { width: 100%; border: 0; border-radius: 14px; background: var(--card); padding: 14px 16px; resize: none; min-height: 50px; }
+.field::placeholder, .bare::placeholder, #draft::placeholder { color: var(--label-2); opacity: 1; }
+.field:focus { outline: 2px solid var(--tint); outline-offset: -2px; }
+.bare { border: 0; background: none; width: 100%; min-height: 40px; padding: 0; }
+.bare:focus { outline: none; }
+.footnote { font-size: .875rem; color: var(--label-2); text-wrap: pretty; line-height: 1.4; }
+.center { text-align: center; }
+/* The brand has no functional red (its only red is the crane's crown), so errors use ink and an ochre dot. */
+.error { display: flex; align-items: baseline; gap: 8px; font-size: .875rem; font-weight: 500; padding: 0 16px 12px; }
+.error::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--brand-ochre); }
+
+.bar { position: absolute; left: 0; right: 0; bottom: 0; z-index: 5; display: flex; flex-direction: column; gap: 4px; padding: 10px 20px max(14px, env(safe-area-inset-bottom, 0px)); background: var(--material); -webkit-backdrop-filter: blur(24px) saturate(160%); backdrop-filter: blur(24px) saturate(160%); } /* taste-skill-ignore: the one iOS bar material */
+.bar.plain { background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; } /* taste-skill-ignore */
+.direct { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; column-gap: 6px; font-size: .875rem; color: var(--label-2); }
+.direct a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 6px; font-weight: 500; border-radius: 8px; }
+
+.result { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 12px; margin-block: auto; }
+.result .sub { max-width: 28ch; }
+.result .btn { align-self: stretch; }
+.tick { width: 84px; height: 84px; }
+.tick circle { fill: var(--ok); transform-origin: center; animation: pop .45s cubic-bezier(.3,1.35,.5,1) both; }
+.tick path { fill: none; stroke: var(--on-tint); stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 60; animation: draw .4s .16s ease-out both; }
+@keyframes pop { from { transform: scale(.5); opacity: 0; } }
+@keyframes draw { from { stroke-dashoffset: 60; } }
+
+/* ---------- Sheet ---------- */
+.scrim { position: absolute; inset: 0; z-index: 20; background: rgb(15 15 14 / .5); opacity: 0; }
+.sheet { --card: var(--sheet-card); position: absolute; z-index: 30; left: 0; right: 0; bottom: 0; top: calc(var(--top, 47px) + 10px); background: var(--sheet-bg); border-radius: 24px 24px 0 0; display: flex; flex-direction: column; will-change: transform; }
+.sheet::after { content: ""; position: absolute; top: 100%; left: 0; right: 0; height: 160px; background: var(--sheet-bar-bg); }
+.sheet-head { flex: none; touch-action: none; cursor: grab; padding: 6px 14px 4px; }
+.sheet-head:active { cursor: grabbing; }
+.grabber { width: 36px; height: 5px; border-radius: 3px; background: var(--logo-gold); margin: 0 auto 2px; }
+.nav { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; min-height: 44px; }
+.nav h2 { font-family: var(--display); font-size: 1.5rem; line-height: 1.2; }
+.nav .link:last-child { justify-self: end; }
+.nav .link:first-child { justify-self: start; }
+.sheet-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 6px 20px 20px; display: flex; flex-direction: column; gap: 14px; }
+.sheet-body > * { flex: none; }
+/* The action bar is set apart by tone, not by a rule or a shadow. */
+.sheet-bar { flex: none; display: flex; flex-direction: column; gap: 8px; padding: 12px 20px max(14px, env(safe-area-inset-bottom, 0px)); background: var(--sheet-bar-bg); }
+.post-row { display: grid; grid-template-columns: 1.5fr 1fr; gap: 8px; }
+.post-row .btn { padding: 0 10px; }
+
+.draft { position: sticky; top: -6px; z-index: 2; background: var(--card); border-radius: 18px; padding: 12px 16px 4px; }
+.draft::after { content: ""; position: absolute; top: 100%; left: -2px; right: -2px; height: 10px; background: var(--sheet-bg); }
+#draft { width: 100%; display: block; border: 0; background: none; resize: none; padding: 0; line-height: 1.45; min-height: 74px; max-height: 168px; }
+#draft:focus { outline: none; }
+.draft:focus-within { outline: 2px solid var(--tint); }
+#draft.fresh-text { animation: settle .28s ease-out; }
+@keyframes settle { from { opacity: .25; } }
+.draft-tools { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; }
+.write-as { display: flex; align-items: center; gap: 8px; font-size: .875rem; color: var(--label-2); }
+.seg { display: inline-grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px; padding: 2px; border-radius: 10px; background: var(--fill); }
+.seg button { border: 0; background: none; border-radius: 8px; min-height: 32px; min-width: 52px; padding: 0 12px; font-size: .875rem; font-weight: 500; }
+.seg button[aria-pressed="true"] { background: var(--tint-fill); color: var(--on-tint); }
+.kept { padding-bottom: 8px; }
+
+.steps { list-style: none; padding: 0; counter-reset: s; }
+.steps li { position: relative; display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 8px 16px; counter-increment: s; }
+.steps li::before { content: counter(s); flex: none; width: 26px; height: 26px; border-radius: 50%; background: var(--tint-fill); color: var(--on-tint); font-size: .875rem; font-weight: 500; display: grid; place-items: center; }
+.quote { background: var(--card); border-radius: 16px; padding: 14px 16px; font-family: var(--display); font-style: italic; font-size: 1.3125rem; line-height: 1.38; white-space: pre-wrap; user-select: text; -webkit-user-select: text; }
+
+.toast { position: absolute; z-index: 60; left: 16px; right: 16px; top: calc(var(--top, 47px) + 6px); border-radius: 18px; padding: 13px 16px; font-size: .9375rem; font-weight: 500; text-align: center; background: var(--tint-fill); color: var(--on-tint); animation: drop .4s cubic-bezier(.2,.9,.25,1) both; }
+@keyframes drop { from { opacity: 0; transform: translateY(-14px) scale(.96); filter: blur(6px); } }
+
+/* ---------- Management view ---------- */
+.inbox { position: absolute; inset: 0; z-index: 35; background: var(--bg); overflow-y: auto; padding: calc(var(--top, 47px) + 4px) 20px 32px; display: flex; flex-direction: column; gap: 14px; }
+.inbox > * { flex: none; }
+.stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.stat { background: var(--card); border-radius: 16px; padding: 12px; }
+.stat b { display: block; font-family: var(--display); font-size: 2rem; line-height: 1.15; font-variant-numeric: lining-nums tabular-nums; }
+.stat span { font-size: .75rem; color: var(--label-2); }
+.rec { background: var(--card); border-radius: 16px; padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; }
+.rec-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.rec-top b { font-size: .9375rem; }
+.rec-stars { display: flex; gap: 2px; color: var(--star); }
+.rec-stars svg { width: 16px; height: 16px; fill: transparent; stroke: currentColor; stroke-width: 1.5; stroke-linejoin: round; }
+.rec-stars svg.on { fill: currentColor; }
+.rec p { font-size: .9375rem; }
+.rec .meta { font-size: .875rem; color: var(--label-2); }
+
+/* ---------- Prototype controls (desktop only) ---------- */
+.demo { width: 300px; flex: none; display: flex; flex-direction: column; gap: 20px; font-size: .9375rem; }
+.demo-group { display: flex; flex-direction: column; gap: 8px; }
+.demo-group > span { font-size: .875rem; font-weight: 500; }
+.counter { background: var(--card); border-radius: 18px; padding: 14px 18px; }
+.counter b { font-family: var(--display); font-size: 3.25rem; line-height: 1; font-weight: 500; font-variant-numeric: lining-nums tabular-nums; }
+.jump { display: flex; flex-wrap: wrap; gap: 6px; }
+.jump button, .demo-actions button { border: 0; border-radius: 10px; background: var(--card); min-height: 36px; padding: 0 12px; font-size: .875rem; font-weight: 500; }
+.demo-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.demo .seg { background: var(--card); }
+.demo .footnote { color: var(--label); }
+.phone-only { display: none; }
+
+@media (max-width: 760px) { .demo { display: none; } }
+@media (max-width: 560px) {
+  .stage { padding: 0; display: block; height: 100%; min-height: 0; }
+  .device { width: 100%; height: 100%; min-height: 0; border: 0; border-radius: 0; }
+  .statusbar { display: none; }
+  .device { --top: var(--safe-top); }
+  .phone-only { display: block; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rise, .toast, #draft.fresh-text, .flight img, .page.fresh .hero, .page.fresh #remind-slot, .app.landing .bar { animation: fade .2s ease both; }
+  .tick circle, .tick path { animation: none; }
+  .btn, .chip, .face, .star svg, input.switch::after, .chev { transition: none; }
+}
+@keyframes fade { from { opacity: 0; } }
+@media (prefers-reduced-transparency: reduce) {
+  .bar { background: var(--card); -webkit-backdrop-filter: none; backdrop-filter: none; } /* taste-skill-ignore */
+}
+@media (prefers-contrast: more) {
+  :root { --sep: currentColor; }
+  .bar { background: var(--card); }
+  .option, .list, .chip, .field, .draft { outline: 1px solid var(--label-2); }
+}
+</style>
+
+<div class="stage">
+  <div class="device" id="device">
+    <div class="statusbar" aria-hidden="true">
+      <span>9:41</span><span class="island"></span>
+      <svg width="66" height="13" viewBox="0 0 66 13" fill="currentColor"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="6" width="3" height="6" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/><path d="M31 3.2c2.6 0 5 1 6.8 2.7l-1.4 1.4a7.7 7.7 0 0 0-10.8 0l-1.4-1.4A9.6 9.6 0 0 1 31 3.2zm0 4c1.5 0 2.9.6 3.9 1.6L31 12.7 27.1 8.8c1-1 2.4-1.600 3.9-1.600z"/><rect x="42.500" y=".5" width="20" height="11.500" rx="3.500" fill="none" stroke="currentColor" opacity=".4"/><rect x="44.500" y="2.500" width="16" height="7.500" rx="2"/><path d="M64 4.500v4c.8-.3 1.400-1.100 1.400-2s-.6-1.700-1.400-2z" opacity=".5"/></svg>
+    </div>
+
+    <div class="app" id="app">
+      <main class="page fresh" id="page">
+        <div class="brand"><img class="wordmark" src="assets/abduz-wordmark-gold.svg" width="150" height="35" alt="The Abduz"><div class="lockup" role="img" aria-label="The Abduz"><img class="mark" src="assets/abduz-symbol-gold.svg" width="176" height="208" alt=""><span class="stem"></span><img class="name" src="assets/abduz-wordmark-gold.svg" width="381" height="88" alt=""></div></div>
+        <header class="hero" id="hero">
+          <h1 id="title" tabindex="-1">How's your stay?</h1>
+          <div class="stars" id="stars" role="radiogroup" aria-label="Your rating"></div>
+          <p class="star-label" id="star-label" aria-live="polite">Tap or slide across the stars</p>
+        </header>
+
+        <section class="view" id="v-choose" hidden>
+          <div class="options">
+            <div class="option">
+              <div class="option-head">
+                <span class="glyph" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.900" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9M16.500 3.500a2.100 2.100 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></span>
+                <div><h2>I'll write it myself</h2><p>Go straight to the review page.</p></div>
+              </div>
+              <div class="option-actions">
+                <a class="btn tinted" data-direct="google" target="_blank" rel="noopener">Google</a>
+                <a class="btn tinted" data-direct="tripadvisor" target="_blank" rel="noopener">TripAdvisor</a>
+              </div>
+            </div>
+            <div class="option">
+              <div class="option-head">
+                <span class="glyph" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M10 3l1.9 5.1L17 10l-5.100 1.900L10 17l-1.900-5.100L3 10l5.100-1.900zM18 13l1 2.800 2.800 1-2.800 1L18 20.600l-1-2.800-2.800-1 2.800-1z"/></svg></span>
+                <div><h2>Help me write it</h2><p>Writing a review can be a chore. Tap a few things and we'll draft it.</p></div>
+              </div>
+              <div class="option-actions"><button class="btn tinted" type="button" data-act="compose">Start My Draft</button></div>
+            </div>
+          </div>
+        </section>
+
+        <section class="view" id="v-private" hidden>
+          <h2 class="section">What fell short?</h2>
+          <div class="chips" id="neg-chips"></div>
+          <textarea class="field" id="neg-text" rows="3" aria-label="What happened" placeholder="Tell us what happened (optional)"></textarea>
+          <div class="list">
+            <div class="cell"><input class="bare" id="neg-room" type="text" inputmode="numeric" maxlength="6" aria-label="Your room number (optional)" placeholder="Your room number (optional)" autocomplete="off" enterkeyhint="done"></div>
+            <label class="cell" for="follow">
+              <span class="cell-text"><b>Let the manager follow up</b><small id="follow-sub"></small></span>
+              <input class="switch" type="checkbox" role="switch" id="follow">
+            </label>
+            <div class="cell" id="follow-detail" hidden>
+              <span class="cell-text"><small>We'll reply on WhatsApp to the number this message was sent to.</small></span>
+            </div>
+            <div id="follow-field" hidden>
+              <div class="cell"><input class="bare" id="neg-contact" type="tel" inputmode="tel" aria-label="Your WhatsApp number" placeholder="Your WhatsApp number" autocomplete="tel" enterkeyhint="done"></div>
+              <p class="error" id="contact-error" hidden>Enter your WhatsApp number, or switch follow-up off.</p>
+            </div>
+            <button class="cell" type="button" data-act="thank" id="thank-btn" aria-expanded="false">
+              <span class="cell-text"><b>Thank someone who helped</b><small id="thank-sub">Optional</small></span>
+              <svg class="chev" width="9" height="14" viewBox="0 0 9 14" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m1.500 1.500 6 5.500-6 5.500"/></svg>
+            </button>
+            <div class="cell people-cell" id="thank-wrap" hidden><div class="people" data-people></div></div>
+          </div>
+          <p class="footnote center">Only the manager sees this.</p>
+        </section>
+
+        <section class="result" id="v-sent" hidden></section>
+        <section class="result" id="v-shared" hidden></section>
+
+        <div id="remind-slot"></div>
+      </main>
+      <div class="bar" id="bar"></div>
+    </div>
+
+    <div class="scrim" id="scrim" hidden></div>
+    <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title" hidden>
+      <div class="sheet-head" id="grab">
+        <div class="grabber" aria-hidden="true"></div>
+        <div class="nav">
+          <button class="link" type="button" id="nav-left" data-act="close">Cancel</button>
+          <h2 id="sheet-title" tabindex="-1">Your Review</h2>
+          <button class="link" type="button" id="nav-right" data-act="close" hidden>Done</button>
+        </div>
+      </div>
+
+      <div class="sheet-body" id="sheet-compose">
+        <div class="draft">
+          <textarea id="draft" aria-label="Your review draft" placeholder="Tap anything that stood out. Your review writes itself here."></textarea>
+          <p class="footnote kept" id="kept" hidden>Your edits are kept. Tap Rewrite to add new picks.</p>
+          <div class="draft-tools">
+            <div class="write-as">Write as
+              <div class="seg" role="group" aria-label="Write as">
+                <button type="button" data-voice="i" aria-pressed="true">I</button>
+                <button type="button" data-voice="we" aria-pressed="false">We</button>
+              </div>
+            </div>
+            <button class="link" type="button" data-act="rewrite" id="rewrite" disabled>
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.300 6.300M20 5v6h-6"/></svg>Rewrite</button>
+          </div>
+        </div>
+        <h3 class="section">What stood out?</h3>
+        <div class="chips" id="pos-chips"></div>
+        <h3 class="section" id="thank-title">Anyone to thank?</h3>
+        <div class="people" id="sheet-people" data-people></div>
+        <input class="field" id="extra" type="text" aria-label="Your own detail" placeholder="Add your own detail (optional)" autocomplete="off" enterkeyhint="done">
+      </div>
+
+      <div class="sheet-body" id="sheet-copied" hidden></div>
+      <div class="sheet-bar" id="sheet-bar"></div>
+    </div>
+
+    <section class="inbox" id="mgmt" aria-label="Management view" hidden></section>
+  </div>
+
+  <aside class="demo" aria-label="Prototype controls">
+    <div class="demo-group">
+      <span>Guest arrives from</span>
+      <div class="seg" role="group">
+        <button type="button" data-entry="room" aria-pressed="true">Room card</button>
+        <button type="button" data-entry="after" aria-pressed="false">After-stay message</button>
+      </div>
+    </div>
+    <div class="demo-group counter"><b id="taps">0</b><span>taps in this run</span></div>
+    <div class="demo-group">
+      <span>Jump to</span>
+      <div class="jump">
+        <button type="button" data-jump="start">Rating</button>
+        <button type="button" data-jump="choose">4–5 star options</button>
+        <button type="button" data-jump="compose">Draft</button>
+        <button type="button" data-jump="copied">Paste steps</button>
+        <button type="button" data-jump="private">1–3 star form</button>
+        <button type="button" data-jump="sent">Sent</button>
+      </div>
+    </div>
+    <div class="demo-actions">
+      <button type="button" data-act="inbox">Management view</button>
+      <button type="button" data-act="restart">Start over</button>
+    </div>
+    <p class="footnote" id="draft-check"></p>
+    <p class="footnote">Google and TripAdvisor links are real. <span id="feed-note">Staff names are examples.</span> The after-stay number is an example. No message is sent.</p>
+  </aside>
+</div>
+
+<script>
+/* ===== Property settings ===== */
+const CONFIG = {
+  property: "The Abduz",
+  place: "Leh",
+  googleReviewUrl: "https://search.google.com/local/writereview?placeid=ChIJk-CVr3br_TgRI-mFpxEf_Ug",
+  tripadvisorReviewUrl: "https://www.tripadvisor.in/UserReviewEdit-g297625-d18894396-The_Abduz-Leh_Leh_District_Ladakh.html",
+  /* The hotel holds no guest details. The guest types the room number in private feedback. A phone number
+     is only ever one the guest types; sentTo stands for the number typed when asking for a reminder,
+     which is where the after-stay message goes. */
+  sentTo: "+91 ••••• ••821",
+  /* Front of house only. These are examples; served by hrms-feed.php, the page shows the HRMS list instead. */
+  staff: [
+    { id: "ex-tenzin", name: "Tenzin", role: "Front desk", team: "the front desk" },
+    { id: "ex-dolma", name: "Dolma", role: "Front desk", team: "the front desk" },
+    { id: "ex-stanzin", name: "Stanzin", role: "Housekeeping", team: "housekeeping" },
+    { id: "ex-rahul", name: "Rahul", role: "Travel desk", team: "the travel desk" },
+    { id: "ex-aamir", name: "Aamir", role: "F&B service", team: "the restaurant" }
+  ],
+  positives: [
+    { id: "views", label: "Views", phrases: ["the views", "the mountain views", "the views from the property"] },
+    { id: "service", label: "Service", phrases: ["warm, attentive service", "friendly and helpful service", "service that went the extra mile"] },
+    { id: "room", label: "Room", phrases: ["a comfortable, well-kept room", "a cosy room with everything we needed", "a lovely, comfortable room"] },
+    { id: "food", label: "Food", phrases: ["excellent food", "really good local food", "delicious meals"] },
+    { id: "clean", label: "Cleanliness", phrases: ["how spotless everything was", "an impeccably clean property", "the cleanliness throughout"] },
+    { id: "breakfast", label: "Breakfast", phrases: ["a generous breakfast", "a delicious breakfast spread", "great breakfasts every morning"] },
+    { id: "location", label: "Location", phrases: ["a great location", "a really convenient location", "the location"] },
+    { id: "quiet", label: "Peace & quiet", phrases: ["the peace and quiet", "a calm, relaxing atmosphere", "a peaceful setting"] },
+    { id: "checkin", label: "Check-in", phrases: ["a smooth check-in", "a quick, easy check-in", "a really relaxed arrival"] },
+    { id: "value", label: "Value", phrases: ["great value for money", "excellent value", "fair pricing for the quality"] }
+  ],
+  negatives: ["Room", "Cleanliness", "Noise", "Hot water", "Wi-Fi", "Food", "Service", "Wait times", "Check-in", "Value"]
+};
+const URLS = { google: CONFIG.googleReviewUrl, tripadvisor: CONFIG.tripadvisorReviewUrl };
+const PLATFORM = { google: "Google", tripadvisor: "TripAdvisor" };
+const STAR_LABELS = ["Tap or slide across the stars", "Poor", "Below expectations", "Okay", "Very good", "Excellent"];
+
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+let entry = "room", view = "start", state, taps = 0;
+const fresh = () => ({ rating: 0, highlights: new Set(), issues: new Set(), staff: new Set(),
+  voice: "i", seed: null, edited: false, posted: new Set(),
+  recordId: null, remindId: null, remindOpen: false, remindWhen: "3", phone: "", lastPlatform: "google" });
+state = fresh();
+
+/* ===== Storage (stands in for the backend) ===== */
+const STORE = "grm-demo-submissions", RECENT = "grm-demo-recent-drafts";
+const mem = {};
+const read = k => { try { const s = localStorage.getItem(k); return s ? JSON.parse(s) : (mem[k] || []).slice(); } catch (e) { return (mem[k] || []).slice(); } };
+const write = (k, v) => { mem[k] = v; try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+function save(rec) { const l = read(STORE), i = l.findIndex(r => r.id === rec.id); if (i >= 0) l[i] = { ...l[i], ...rec }; else l.push(rec); write(STORE, l); }
+const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+
+/* ===== Springs: damping ratio + response, interruptible, velocity-aware ===== */
+function spring({ from, to, velocity = 0, damping = 1, response = .38, onUpdate, onDone }) {
+  let x = from, v = velocity, raf = 0, last, over = false, guard;
+  const k = (2 * Math.PI / response) ** 2, c = 4 * Math.PI * damping / response;
+  const finish = () => { if (over) return; over = true; cancelAnimationFrame(raf); clearTimeout(guard); onUpdate(to); onDone && onDone(); };
+  const api = { stop() { over = true; cancelAnimationFrame(raf); clearTimeout(guard); } };
+  if (reduced() || document.hidden) { finish(); return api; }
+  const frame = t => {
+    let dt = last === undefined ? 1 / 60 : Math.min((t - last) / 1000, .064);
+    last = t;
+    while (dt > 0) { const h = Math.min(dt, 1 / 240); v += (-k * (x - to) - c * v) * h; x += v * h; dt -= h; }
+    if (Math.abs(x - to) < .4 && Math.abs(v) < 8) return finish();
+    onUpdate(x); raf = requestAnimationFrame(frame);
+  };
+  onUpdate(x); raf = requestAnimationFrame(frame);
+  guard = setTimeout(finish, 1400);
+  return api;
+}
+const rubber = (over, dim) => (over * dim * .55) / (dim + .55 * over);
+const project = v => (v / 1000) * .998 / (1 - .998);
+const buzz = () => { try { navigator.vibrate && navigator.vibrate(8); } catch (e) {} };
+
+/* ===== Views ===== */
+function title() {
+  if (view === "choose") return "Lovely to hear.";
+  if (view === "private") return "Sorry it fell short.";
+  return entry === "room" ? "How's your stay?" : "How was your stay?";
+}
+function setView(next) {
+  const hero = $("#hero"), page = $("#page"), stars = $("#stars");
+  const before = hero.hidden ? null : stars.getBoundingClientRect().top;
+  const changed = next !== view;
+  view = next;
+  const result = view === "sent" || view === "shared";
+  hero.hidden = result;
+  page.classList.toggle("fresh", view === "start");
+  const landing = view === "start";
+  $("#app").classList.toggle("landing", landing); $("#device").classList.toggle("landing", landing);
+  $("#title").textContent = title();
+  ["choose", "private", "sent", "shared"].forEach(n => {
+    const el = $("#v-" + n), on = view === n;
+    el.hidden = !on;
+    if (on && changed) { el.classList.remove("rise"); void el.offsetWidth; el.classList.add("rise"); }
+  });
+  if (view === "sent") renderSent();
+  if (view === "shared") renderShared();
+  renderRemind(); renderBar();
+  if (changed) page.scrollTop = 0;
+  if (changed && before !== null && !result) {
+    const s = $("#app").getBoundingClientRect().width / $("#app").offsetWidth || 1;
+    const delta = (before - stars.getBoundingClientRect().top) / s;
+    if (Math.abs(delta) > 1) spring({ from: delta, to: 0, response: .42, onUpdate: y => stars.style.transform = y ? `translateY(${y}px)` : "" });
+  }
+}
+function directLinks(lead) {
+  return `<p class="direct">${lead} <a data-direct="google" href="${URLS.google}" target="_blank" rel="noopener">Google</a><span aria-hidden="true">·</span><a data-direct="tripadvisor" href="${URLS.tripadvisor}" target="_blank" rel="noopener">TripAdvisor</a></p>`;
+}
+function renderBar() {
+  const bar = $("#bar");
+  bar.hidden = view === "choose" || view === "shared";
+  bar.classList.toggle("plain", view !== "private");
+  bar.innerHTML = view === "private" ? `<button class="btn filled" type="button" data-act="send">Send Privately</button>${directLinks("Prefer to post publicly?")}`
+    : view === "sent" ? directLinks("Also share it on")
+    : view === "start" ? directLinks("Post directly on") : "";
+  requestAnimationFrame(sizeBar); sizeBar();
+}
+function sizeBar() { const b = $("#bar"); $("#page").style.setProperty("--bar-h", b.hidden ? "0px" : b.offsetHeight + "px"); }
+
+const BELL_ICON = `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.900" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9a6 6 0 0 1 12 0c0 7 2 8 2 8H4s2-1 2-8M10 21h4"/></svg>`;
+const BELL = `<span class="glyph" aria-hidden="true">${BELL_ICON}</span>`;
+/* With no check-out date to go on, the guest picks when the one message arrives. */
+const WHEN = { 1: ["Tomorrow", "tomorrow"], 3: ["In 3 days", "in 3 days"], 7: ["In a week", "in a week"] };
+function renderRemind() {
+  const slot = $("#remind-slot");
+  slot.hidden = !(entry === "room" && (view === "start" || view === "choose"));
+  /* On the landing screen the reminder is one tinted button; it opens into the full card. */
+  if (view === "start" && !state.remindOpen && !state.remindId) {
+    slot.innerHTML = `<button class="btn tinted remind-btn" type="button" data-act="remind" aria-expanded="false">${BELL_ICON}Remind me later</button>`;
+    return;
+  }
+  const head = `${BELL}<span class="cell-text"><b>Remind me later</b><small>One WhatsApp with your review link.</small></span>`;
+  slot.innerHTML = state.remindId
+    ? `<div class="list"><div class="cell">${BELL}<span class="cell-text" role="status"><b>Reminder set</b><small>One WhatsApp to <span style="white-space:nowrap">${esc(state.phone)}</span> ${WHEN[state.remindWhen][1]}.</small></span><button class="link" type="button" data-act="unremind">Undo</button></div></div>`
+    : state.remindOpen
+    ? `<div class="list"><div class="cell">${head}</div>
+        <div><div class="cell"><input class="bare" id="remind-phone" type="tel" inputmode="tel" aria-label="Your WhatsApp number" placeholder="Your WhatsApp number" autocomplete="tel" enterkeyhint="done" value="${esc(state.phone)}"></div>
+        <p class="error" id="remind-error" hidden>Enter your WhatsApp number.</p></div>
+        <div class="cell remind-go"><div class="seg" role="group" aria-label="Send it">${Object.entries(WHEN).map(([k, w]) => `<button type="button" data-when="${k}" aria-pressed="${state.remindWhen === k}">${w[0]}</button>`).join("")}</div>
+        <button class="btn filled" type="button" data-act="set-reminder">Set Reminder</button></div></div>`
+    : `<div class="list"><button class="cell" type="button" data-act="remind" aria-expanded="false">${head}</button></div>`;
+}
+function setReminder() {
+  const input = $("#remind-phone");
+  state.phone = input.value.trim();
+  if (!validPhone(state.phone)) { $("#remind-error").hidden = false; input.focus(); return; }
+  state.remindId = newId(); state.remindOpen = false;
+  save({ id: state.remindId, at: new Date().toISOString(), path: "reminder", rating: state.rating || null, contact: state.phone, when: state.remindWhen, platforms: [] });
+  buzz(); renderRemind(); syncFollow();
+}
+const FLIGHT = `<figure class="flight"><img src="assets/crane-flight.webp" width="960" height="672" alt="A black-necked crane in flight"></figure>`;
+const miniStars = n => [1, 2, 3, 4, 5].map(i => `<svg class="${i <= n ? "on" : ""}" viewBox="0 0 24 24" aria-hidden="true"><path d="${STAR}"/></svg>`).join("");
+const TICK = `<svg class="tick" viewBox="0 0 84 84" aria-hidden="true"><circle cx="42" cy="42" r="40"/><path d="m25 43 12 12 23-25"/></svg>`;
+const phoneTools = `<p class="footnote phone-only">Prototype: <button class="link" type="button" data-act="inbox">management view</button> · <button class="link" type="button" data-act="restart">start over</button></p>`;
+function renderSent() {
+  $("#v-sent").innerHTML = `${TICK}<h1 tabindex="-1">Thank you for telling us.</h1>
+    <p class="sub">${$("#follow").checked ? "The manager has your note and will message you on WhatsApp within 24 hours." : "Your note has gone to the manager, without your number."}</p>${phoneTools}`;
+}
+function renderShared() {
+  const used = state.lastPlatform, other = used === "google" ? "tripadvisor" : "google";
+  $("#v-shared").innerHTML = `${FLIGHT}<h1 tabindex="-1">Thank you!</h1>
+    <p class="sub">Once it's posted, your review helps other travellers find ${CONFIG.property}.</p>
+    <button class="btn tinted" type="button" data-act="steps">Show Paste Steps</button>
+    ${state.posted.has(other) ? "" : `<a class="btn tinted" data-post="${other}" href="${URLS[other]}" target="_blank" rel="noopener">Post on ${PLATFORM[other]} Too</a>`}${phoneTools}`;
+}
+
+/* ===== Stars: drag across, commit on release, drag away to cancel ===== */
+const STAR = "M12 2.800l2.800 5.900 6.400.8-4.700 4.400 1.200 6.400L12 17.200l-5.700 3.1 1.200-6.4-4.700-4.4 6.4-.8z";
+function buildStars() {
+  $("#stars").innerHTML = [1, 2, 3, 4, 5].map(i => `<button class="star" type="button" role="radio" data-star="${i}" aria-label="${i} star${i > 1 ? "s" : ""}: ${STAR_LABELS[i]}" style="--i:${i}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${STAR}"/></svg></button>`).join("");
+}
+function paintStars(n = state.rating, pressed = 0) {
+  $$(".star").forEach((b, i) => {
+    b.classList.toggle("on", i < n);
+    b.classList.toggle("press", i + 1 === pressed);
+    b.setAttribute("aria-checked", i + 1 === state.rating);
+    b.tabIndex = i + 1 === (state.rating || 1) ? 0 : -1;
+  });
+  $("#star-label").textContent = STAR_LABELS[n];
+}
+let arriving;
+function rate(r) {
+  const flipped = state.rating && (state.rating >= 4) !== (r >= 4);
+  if (flipped) { state.recordId = null; state.edited = false; }
+  state.rating = r; paintStars(); buzz();
+  clearTimeout(arriving);
+  const next = () => setView(state.rating >= 4 ? "choose" : "private");
+  /* From the landing screen, hold for a beat so the filled stars and their word are seen. */
+  view === "start" && !reduced() ? arriving = setTimeout(next, 420) : next();
+}
+let pressing = false;
+function starAt(e) {
+  const box = $("#stars"), first = box.firstElementChild.getBoundingClientRect(), last = box.lastElementChild.getBoundingClientRect();
+  if (e.clientY < first.top - 40 || e.clientY > first.bottom + 40) return 0;
+  return Math.min(5, Math.max(1, Math.ceil((e.clientX - first.left) / ((last.right - first.left) / 5))));
+}
+$("#stars").addEventListener("pointerdown", e => { pressing = true; $("#stars").setPointerCapture(e.pointerId); const n = starAt(e); paintStars(n, n); });
+$("#stars").addEventListener("pointermove", e => { if (!pressing) return; const n = starAt(e); paintStars(n || state.rating, n); });
+$("#stars").addEventListener("pointerup", e => { if (!pressing) return; pressing = false; const n = starAt(e); if (n) { count(); rate(n); } else paintStars(); });
+$("#stars").addEventListener("pointercancel", () => { pressing = false; paintStars(); });
+$("#stars").addEventListener("keydown", e => {
+  const step = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key];
+  if (!step) return;
+  e.preventDefault();
+  const at = +document.activeElement.dataset.star || 1, next = Math.min(5, Math.max(1, at + step));
+  $$(".star").forEach((b, i) => b.tabIndex = i + 1 === next ? 0 : -1);
+  $(`[data-star="${next}"]`).focus(); paintStars(next);
+});
+
+/* ===== Chips and people ===== */
+function buildPicks() {
+  $("#pos-chips").innerHTML = CONFIG.positives.map(c => `<button class="chip" type="button" data-pos="${c.id}" aria-pressed="false">${c.label}</button>`).join("");
+  $("#neg-chips").innerHTML = CONFIG.negatives.map(l => `<button class="chip" type="button" data-neg="${l}" aria-pressed="false">${l}</button>`).join("");
+  buildStaff();
+}
+/* Names, teams and photos may come from the HRMS, so all of them are escaped. */
+const face = s => s.photo ? `<img src="${esc(s.photo)}" alt="" data-initial="${esc(s.name[0])}">` : esc(s.name[0]);
+function buildStaff() {
+  const focused = document.activeElement?.dataset?.person, focusedIn = document.activeElement?.closest?.("[data-people]");
+  $$("[data-people]").forEach(g => {
+    const at = g.scrollLeft;
+    g.innerHTML = CONFIG.staff.map(s => `<button class="person" type="button" data-person="${esc(s.id)}" aria-pressed="false"><span class="face" aria-hidden="true">${face(s)}</span><b>${esc(s.name)}</b><small>${esc(s.role)}</small></button>`).join("");
+    g.scrollLeft = at;
+    if (g === focusedIn) $$("[data-person]", g).find(b => b.dataset.person === focused)?.focus({ preventScroll: true });
+  });
+  /* With nobody to name, the question is not asked. */
+  const none = !CONFIG.staff.length;
+  $("#thank-btn").hidden = $("#thank-title").hidden = $("#sheet-people").hidden = none;
+  if (none) { $("#thank-wrap").hidden = true; $("#thank-btn").setAttribute("aria-expanded", "false"); }
+}
+document.addEventListener("error", e => { if (e.target.matches?.(".face img")) e.target.replaceWith(e.target.dataset.initial); }, true);
+/* Selection is updated in place, so focus, scroll position and press animations survive a tap. */
+function renderPicks() {
+  $$("[data-pos]").forEach(b => b.setAttribute("aria-pressed", state.highlights.has(b.dataset.pos)));
+  $$("[data-neg]").forEach(b => b.setAttribute("aria-pressed", state.issues.has(b.dataset.neg)));
+  $$("[data-person]").forEach(b => b.setAttribute("aria-pressed", state.staff.has(b.dataset.person)));
+  $("#thank-sub").textContent = state.staff.size ? staffNames().join(", ") : "Optional";
+}
+/* Picks are held by id, so they stay on the same person when the list changes. */
+const selected = () => [...state.staff].map(id => CONFIG.staff.find(s => s.id === id)).filter(Boolean);
+const staffNames = () => selected().map(s => s.name);
+/* "Tenzin and Dolma from the front desk, and Stanzin from housekeeping" */
+function thankList(people) {
+  const teams = new Map();
+  people.forEach(s => teams.set(s.team, [...(teams.get(s.team) || []), s.name]));
+  const groups = [...teams].map(([team, names]) => `${joinList(names)} from ${team}`);
+  return groups.length > 1 ? groups.slice(0, -1).join(", ") + ", and " + groups[groups.length - 1] : groups[0] || "";
+}
+
+/* ===== Drafting =====
+   Mock of the backend generator (see review-generator-spec.md). A seed fixes tone, structure and
+   wording for this guest, so each tap adds to the draft instead of reshuffling it. */
+const BANNED = /\b(nestled|unforgettable|hidden gem|breathtaking|oasis|haven|paradise|must[- ]visit|tapestry|seamless|stone'?s throw|exceeded all expectations|five[- ]star experience)\b/i; // taste-skill-ignore: words the drafts must never use
+const rng = a => () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+const hash = s => { let h = 2166136261; for (const c of s) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
+const pick = (arr, seed, key) => arr[Math.floor(rng(seed ^ hash(key))() * arr.length)];
+const joinList = a => a.length <= 1 ? a.join("") : a.slice(0, -1).join(", ") + " and " + a[a.length - 1];
+const words = t => t.toLowerCase().replace(/[^a-z0-9\s]/g, " ").split(/\s+/).filter(Boolean);
+const grams = t => { const w = words(t), s = new Set(); for (let i = 0; i < w.length - 2; i++) s.add(w.slice(i, i + 3).join(" ")); return s; };
+const overlap = (a, b) => { if (!a.size || !b.size) return 0; let n = 0; a.forEach(g => b.has(g) && n++); return n / (a.size + b.size - n); };
+const opening = t => words(t).slice(0, 5).join(" ");
+
+const TONES = {
+  warm: {
+    verdict: c => [`${c.We} had such a lovely stay at ${c.p}.`, `Really glad ${c.wel} chose ${c.p}.`, `${c.p} made ${c.our} trip feel easy and comfortable.`, `A genuinely lovely stay at ${c.p}.`, `${c.We} felt well looked after at ${c.p}.`],
+    lead: c => [`${c.We} especially loved `, `What ${c.wel} enjoyed most: `, `Highlights for ${c.us} were `],
+    more: c => [`${c.We} also liked `, `Also lovely: `],
+    staff: (c, n) => [`A special thank-you to ${n} for looking after ${c.us} so well.`, `${n} made ${c.our} stay feel personal.`, `Thank you to ${n}, who went out of their way for ${c.us}.`],
+    detail: (c, d) => [`One thing ${c.wel} will remember: ${d}.`, `Also worth a mention: ${d}.`, `Small thing, but ${d}.`],
+    closer: c => [`${c.We} hope to be back soon.`, `Would happily stay again.`, `Would recommend ${c.p} to anyone visiting ${c.place}.`]
+  },
+  understated: {
+    verdict: c => [`A good stay at ${c.p}.`, `Pleased with ${c.our} stay at ${c.p}.`, `${c.p} did what ${c.wel} hoped it would.`, c.five ? `Very happy with ${c.our} stay at ${c.p}.` : `Solid stay at ${c.p}.`],
+    lead: () => [`Worth a mention: `, `What worked well: `, `Good points: `],
+    more: () => [`Also good: `, `Plus `],
+    staff: (c, n) => [`Thanks to ${n} for the help.`, `${n} looked after ${c.us} well.`, `The staff were good too, ${n} in particular.`],
+    detail: (c, d) => [`Also: ${d}.`, `Worth noting, ${d}.`, `One thing ${c.wel} liked: ${d}.`],
+    closer: c => [`Would stay again.`, `Recommended.`, `Would recommend for a stay in ${c.place}.`]
+  },
+  enthusiastic: {
+    verdict: c => [`Loved every minute at ${c.p}!`, `What a stay at ${c.p}!`, `${c.p} was better than ${c.wel} expected.`, `${c.We} couldn't have asked for more from ${c.p}.`, `Such a great stay at ${c.p}!`],
+    lead: () => [`Loved `, `Can't say enough about `, `Big highlights: `],
+    more: () => [`And don't miss `, `Also loved `],
+    staff: (c, n) => [`Huge thanks to ${n}!`, `${n} looked after ${c.us} brilliantly.`, `Special shout-out to ${n} for making it even better.`],
+    detail: (c, d) => [`Still thinking about ${d}.`, `Can't forget ${d}!`, `And ${d}!`],
+    closer: c => [`Can't wait to come back!`, `Would absolutely stay again!`, `Go if you're visiting ${c.place}!`]
+  }
+};
+const detailText = () => $("#extra").value.trim().replace(/[.!?\s]+$/, "");
+const hasInput = () => state.highlights.size > 0 || state.staff.size > 0 || !!detailText();
+const paramsFor = seed => ({
+  tone: pick(state.rating >= 5 ? ["warm", "understated", "enthusiastic"] : ["warm", "understated"], seed, "tone"),
+  structure: pick(["story", "verdict-last", "detail-first", "staff-first"], seed, "structure"),
+  closer: pick([true, true, false], seed, "closer-on")
+});
+function compose(seed) {
+  const P = paramsFor(seed), T = TONES[P.tone], solo = state.voice === "i";
+  const c = { We: solo ? "I" : "We", wel: solo ? "I" : "we", us: solo ? "me" : "us", our: solo ? "my" : "our", p: CONFIG.property, place: CONFIG.place, five: state.rating >= 5 };
+  const end = P.tone === "enthusiastic" ? "!" : ".";
+  /* Order comes from the seed, so guests differ, while one guest's picks keep their places as more are added. */
+  const rank = id => rng(seed ^ hash("order-" + id))();
+  const chosen = [...state.highlights].sort((a, b) => rank(a) - rank(b)).map(id => CONFIG.positives.find(x => x.id === id))
+    .map(x => pick(x.phrases, seed, x.id).replace(" we needed", solo ? " I needed" : " we needed"));
+  const people = selected();
+  const d = detailText();
+  let hl = chosen.length ? pick(T.lead(c), seed, "lead") + joinList(chosen.slice(0, 3)) + end : "";
+  if (chosen.length > 3) hl += " " + pick(T.more(c), seed, "more") + joinList(chosen.slice(3)) + end;
+  const part = {
+    verdict: pick(T.verdict(c), seed, "verdict"), highlights: hl,
+    staff: people.length ? pick(T.staff(c, thankList(people)), seed, "staff") : "",
+    detail: d ? pick(T.detail(c, d), seed, "detail") : "",
+    closer: P.closer ? pick(T.closer(c), seed, "closer") : ""
+  };
+  const order = {
+    story: ["verdict", "highlights", "detail", "staff", "closer"],
+    "verdict-last": ["highlights", "staff", "detail", "verdict", "closer"],
+    "detail-first": ["detail", "verdict", "highlights", "staff", "closer"],
+    "staff-first": ["staff", "verdict", "highlights", "detail", "closer"]
+  }[P.structure];
+  return order.map(k => part[k]).filter(Boolean).join(" ");
+}
+/* Drafts other guests actually posted. A guest's own earlier post never counts against them. */
+const othersPosted = () => read(RECENT).filter(r => !state.recordId || r.by !== state.recordId);
+const closest = (text, list) => { const g = grams(text); return list.reduce((m, r) => Math.max(m, overlap(g, grams(r.text))), 0); };
+const TOO_CLOSE = .4;
+/* Of several seeds, take the one least like those drafts. */
+function bestSeed(avoid) {
+  const recent = othersPosted();
+  let best;
+  for (let i = 0; i < 40; i++) {
+    const seed = (Math.random() * 2 ** 31) | 0, text = compose(seed);
+    if (BANNED.test(text) || (avoid && text === avoid)) continue;
+    const score = closest(text, recent) + (recent.some(r => r.opening === opening(text)) ? .25 : 0);
+    if (!best || score < best.score) best = { seed, score };
+  }
+  return best ? best.seed : 1;
+}
+function setDraft(text) {
+  const t = $("#draft");
+  if (t.value !== text) { t.value = text; t.classList.remove("fresh-text"); void t.offsetWidth; t.classList.add("fresh-text"); }
+  sizeDraft(); syncPost();
+}
+function sizeDraft() { const t = $("#draft"); t.style.height = "auto"; if (t.scrollHeight) t.style.height = Math.min(168, Math.max(74, t.scrollHeight)) + "px"; }
+function refreshDraft() {
+  $("#kept").hidden = !state.edited;
+  if (state.edited) return;
+  if (!hasInput()) return setDraft("");
+  if (state.seed === null || closest(compose(state.seed), othersPosted()) > TOO_CLOSE) state.seed = bestSeed();
+  setDraft(compose(state.seed));
+}
+function syncPost() {
+  const empty = !$("#draft").value.trim();
+  $$("#sheet-bar [data-post]").forEach(a => a.setAttribute("aria-disabled", empty && sheetMode === "compose"));
+  $("#rewrite").disabled = !hasInput();
+  const t = $("#draft").value.trim(), recent = read(RECENT).filter(r => r.text !== t);
+  $("#draft-check").textContent = !t ? "" : recent.length
+    ? `Overlap with the closest earlier posted draft: ${Math.round(100 * recent.reduce((m, r) => Math.max(m, overlap(grams(t), grams(r.text))), 0))}% of three-word runs.`
+    : "No earlier posted drafts in this browser to compare against.";
+}
+
+/* ===== Sheet ===== */
+const sheet = $("#sheet"), scrim = $("#scrim"), app = $("#app");
+let sheetY = 0, anim = null, sheetOpen = false, sheetMode = "compose", opener = null;
+const sheetH = () => sheet.offsetHeight || 700;
+function placeSheet(y) {
+  sheetY = y;
+  const p = 1 - Math.min(Math.max(y / sheetH(), 0), 1);
+  sheet.style.transform = `translateY(${y}px)`;
+  scrim.style.opacity = p;
+  if (!reduced()) { app.style.transform = p ? `scale(${1 - .065 * p}) translateY(${10 * p}px)` : ""; app.style.borderRadius = p ? `${22 * p}px` : ""; }
+}
+function sheetContent(mode) {
+  sheetMode = mode;
+  const compose = mode === "compose", used = state.lastPlatform, other = used === "google" ? "tripadvisor" : "google";
+  $("#sheet-compose").hidden = !compose; $("#sheet-copied").hidden = compose;
+  $("#sheet-title").textContent = compose ? "Your Review" : "Copied";
+  $("#nav-left").textContent = compose ? "Close" : "Edit";
+  $("#nav-left").dataset.act = compose ? "close" : "edit";
+  $("#nav-right").hidden = compose;
+  const link = (p, cls, label) => `<a class="btn ${cls}" data-post="${p}" href="${URLS[p]}" target="_blank" rel="noopener">${label}</a>`;
+  $("#sheet-bar").innerHTML = compose
+    ? `<div class="post-row">${link("google", "filled", "Post on Google")}${link("tripadvisor", "tinted", "TripAdvisor")}</div><p class="footnote center">Copies your review. There, tap your stars, paste and post.</p>`
+    : `${link(used, "filled", `Open ${PLATFORM[used]} Again`)}${link(other, "tinted", `${state.posted.has(other) ? "Open" : "Also Post on"} ${PLATFORM[other]}`)}`;
+  if (!compose) {
+    $("#sheet-copied").innerHTML = `<div class="result" style="margin-block:4px 0">${TICK}<h1 tabindex="-1">Now paste it on ${PLATFORM[used]}.</h1></div>
+      <ol class="list steps"><li>Tap your stars on ${PLATFORM[used]}</li><li>Press and hold the box, then Paste</li><li>Tap Post</li></ol>
+      <div class="quote">${esc($("#draft").value)}</div>`;
+  }
+  syncPost();
+}
+function openSheet(mode = "compose") {
+  const wasOpen = !sheet.hidden;
+  if (!wasOpen) opener = document.activeElement;
+  anim && anim.stop();
+  sheet.hidden = scrim.hidden = false; sheetOpen = true; app.inert = true;
+  sheetContent(mode);
+  if (mode === "compose") { refreshDraft(); sizeDraft(); }
+  const from = wasOpen ? sheetY : sheetH();
+  anim = spring({ from, to: 0, response: .4, onUpdate: placeSheet });
+  $("#sheet-title").focus({ preventScroll: true });
+}
+function closeSheet(velocity = 0) {
+  if (sheet.hidden) return;
+  anim && anim.stop(); sheetOpen = false; app.inert = false;
+  anim = spring({ from: sheetY, to: sheetH(), velocity, response: .36, onUpdate: placeSheet,
+    onDone: () => { sheet.hidden = scrim.hidden = true; app.style.transform = app.style.borderRadius = ""; } });
+  opener && opener.isConnected && opener.focus({ preventScroll: true });
+}
+let drag = null;
+const grab = $("#grab");
+grab.addEventListener("pointerdown", e => {
+  if (e.target.closest("button")) return;
+  anim && anim.stop(); drag = { start: e.clientY, base: sheetY, hist: [[e.clientY, e.timeStamp]] };
+  grab.setPointerCapture(e.pointerId);
+});
+grab.addEventListener("pointermove", e => {
+  if (!drag) return;
+  let y = drag.base + e.clientY - drag.start;
+  if (y < 0) y = -rubber(-y, sheetH());
+  placeSheet(y); drag.hist.push([e.clientY, e.timeStamp]); if (drag.hist.length > 5) drag.hist.shift();
+});
+function release(e) {
+  if (!drag) return;
+  const [y0, t0] = drag.hist[0], [y1, t1] = drag.hist[drag.hist.length - 1];
+  const v = t1 > t0 && e.timeStamp - t1 < 90 ? (y1 - y0) / (t1 - t0) * 1000 : 0;
+  drag = null;
+  if (sheetY + project(v) > sheetH() * .5) closeSheet(v);
+  else anim = spring({ from: sheetY, to: 0, velocity: v, damping: Math.abs(v) > 200 ? .8 : 1, response: .32, onUpdate: placeSheet });
+}
+grab.addEventListener("pointerup", release);
+grab.addEventListener("pointercancel", release);
+scrim.addEventListener("click", () => closeSheet());
+document.addEventListener("keydown", e => { if (e.key === "Escape") { if (!$("#mgmt").hidden) $("#mgmt").hidden = true; else closeSheet(); } });
+
+/* ===== Copy and post ===== */
+function legacyCopy(text) {
+  const ta = document.createElement("textarea");
+  ta.value = text; ta.setAttribute("readonly", ""); ta.style.cssText = "position:fixed;top:0;left:0;opacity:0;font-size:16px";
+  (sheetOpen ? sheet : app).appendChild(ta); ta.select(); ta.setSelectionRange(0, text.length);
+  let ok = false; try { ok = document.execCommand("copy"); } catch (e) {}
+  ta.remove(); return ok;
+}
+function copyText(text) {
+  const legacy = legacyCopy(text);
+  return navigator.clipboard && navigator.clipboard.writeText
+    ? navigator.clipboard.writeText(text).then(() => true, () => legacy) : Promise.resolve(legacy);
+}
+let toastTimer;
+function toast(msg) {
+  $(".toast")?.remove();
+  const t = document.createElement("div"); t.className = "toast"; t.setAttribute("role", "status"); t.textContent = msg;
+  $("#device").appendChild(t); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.remove(), 3200);
+}
+function post(platform) {
+  const text = $("#draft").value.trim();
+  state.posted.add(platform); state.lastPlatform = platform;
+  state.recordId = state.recordId || newId();
+  save({ id: state.recordId, at: new Date().toISOString(), path: "public", rating: state.rating,
+    chips: [...state.highlights].map(id => CONFIG.positives.find(x => x.id === id).label), staff: staffNames(), text, platforms: [...state.posted] });
+  const recent = read(RECENT);
+  if (!recent.some(r => r.text === text)) write(RECENT, recent.concat({ text, opening: opening(text), by: state.recordId }).slice(-30));
+  copyText(text).then(ok => {
+    if (!ok) return toast("Couldn't copy automatically. Press and hold your review to copy it.");
+    setTimeout(() => { openSheet("copied"); setView("shared"); }, 450);
+  });
+}
+function wentDirect(platform) {
+  state.posted.add(platform);
+  if (view === "private" || view === "sent") { if (state.recordId) save({ id: state.recordId, platforms: [...state.posted] }); return; }
+  state.recordId = state.recordId || newId();
+  save({ id: state.recordId, at: new Date().toISOString(), path: "direct", rating: state.rating || null, platforms: [...state.posted] });
+}
+/* The hotel holds no guest details here: a number is only ever one the guest types. */
+const validPhone = v => v.replace(/\D/g, "").length >= 8;
+function sendPrivate() {
+  const follow = $("#follow").checked, ask = follow && entry === "room", contact = $("#neg-contact").value.trim();
+  const bad = ask && !validPhone(contact);
+  $("#contact-error").hidden = !bad;
+  if (bad) { $("#neg-contact").focus({ preventScroll: true }); $("#follow-field").scrollIntoView({ block: "center" }); return; }
+  state.recordId = state.recordId || newId();
+  save({ id: state.recordId, at: new Date().toISOString(), path: "private", rating: state.rating,
+    chips: [...state.issues], staff: staffNames(), text: $("#neg-text").value.trim(),
+    room: $("#neg-room").value.trim(),
+    followUp: !follow ? null : `WhatsApp ${ask ? contact : CONFIG.sentTo}`,
+    platforms: [...state.posted] });
+  buzz(); setView("sent");
+}
+function syncFollow() {
+  const room = entry === "room", on = $("#follow").checked;
+  $("#follow-sub").textContent = on ? "Switch off to send without your details." : room ? "On WhatsApp. Shares your number." : "On WhatsApp, to the number we messaged.";
+  $("#follow-field").hidden = !(on && room);
+  $("#follow-detail").hidden = !(on && !room);
+  if (on && room && !$("#neg-contact").value) $("#neg-contact").value = state.phone;
+}
+
+/* ===== Management view ===== */
+const EXAMPLES = [
+  { id: "ex1", example: true, at: "2026-12-03T09:12:00", path: "public", rating: 5, chips: ["Views", "Breakfast"], staff: ["Tenzin"], text: "We had such a lovely stay at The Abduz. Highlights for us were the mountain views and a generous breakfast. Thank you to Tenzin from the front desk.", platforms: ["google"] },
+  { id: "ex2", example: true, at: "2026-12-02T18:40:00", path: "private", rating: 2, chips: ["Hot water", "Wait times"], staff: ["Stanzin"], text: "No hot water on the second morning and it took 40 minutes for someone to come and look.", room: "204", followUp: "WhatsApp +91 ••••• ••821", platforms: [] },
+  { id: "ex3", example: true, at: "2026-12-01T07:05:00", path: "direct", rating: 4, platforms: ["tripadvisor"] }
+];
+let filter = "all";
+function renderInbox() {
+  const own = read(STORE), all = (own.length ? own : EXAMPLES).slice().sort((a, b) => b.at.localeCompare(a.at));
+  const rated = all.filter(r => r.rating), avg = rated.length ? (rated.reduce((s, r) => s + r.rating, 0) / rated.length).toFixed(1) : "–";
+  const list = all.filter(r => filter === "all" || (filter === "private" ? r.path === "private" : r.path === "public" || r.path === "direct"));
+  const tally = {}; all.forEach(r => (r.staff || []).forEach(n => tally[n] = (tally[n] || 0) + 1));
+  const kind = { public: "Drafted and opened", private: "Private feedback", direct: "Went direct", reminder: "Reminder due" };
+  $("#mgmt").innerHTML = `<button class="link" type="button" data-act="inbox-close" style="align-self:flex-start">‹ Guest view</button>
+    <h1 tabindex="-1">Feedback</h1>
+    ${own.length ? "" : `<p class="footnote">Example entries. Your test submissions replace them.</p>`}
+    <div class="seg" role="group" aria-label="Filter">${[["all", "All"], ["private", "Private"], ["public", "Public"]].map(([k, l]) => `<button type="button" data-filter="${k}" aria-pressed="${filter === k}">${l}</button>`).join("")}</div>
+    <div class="stats"><div class="stat"><b>${all.length}</b><span>Responses</span></div><div class="stat"><b>${avg}</b><span>Average stars</span></div><div class="stat"><b>${all.filter(r => r.path === "private").length}</b><span>Private</span></div></div>
+    ${Object.keys(tally).length ? `<div class="rec"><b>Staff mentions</b><p>${Object.entries(tally).sort((a, b) => b[1] - a[1]).map(([n, c]) => `${esc(n)} ${c}`).join(" · ")}</p></div>` : ""}
+    ${list.map(r => `<article class="rec">
+      <div class="rec-top"><b>${kind[r.path]}</b><span class="meta">${new Date(r.at).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</span></div>
+      ${r.rating ? `<span class="rec-stars" role="img" aria-label="${r.rating} stars">${miniStars(r.rating)}</span>` : ""}
+      ${r.chips?.length ? `<p class="meta">${esc(r.chips.join(" · "))}</p>` : ""}
+      ${r.text ? `<p>${esc(r.text)}</p>` : ""}
+      ${r.staff?.length ? `<p class="meta">Thanked: ${esc(r.staff.join(", "))}</p>` : ""}
+      ${r.path === "private" ? `<p class="meta">${r.followUp ? "Wants a follow-up: " + esc(r.followUp) : "No follow-up asked. Number not shared."}</p>` : ""}
+      ${r.room ? `<p class="meta">Room ${esc(r.room)}</p>` : ""}
+      ${r.path === "reminder" && r.contact ? `<p class="meta">WhatsApp ${esc(r.contact)}, ${WHEN[r.when]?.[1] || "later"}.</p>` : ""}
+      ${r.platforms?.length ? `<p class="meta">Opened ${r.platforms.map(p => PLATFORM[p]).join(", ")}</p>` : ""}
+    </article>`).join("")}
+    ${own.length ? `<button class="link" type="button" data-act="clear">Clear test data</button>` : ""}`;
+}
+
+/* ===== Prototype controls ===== */
+function count() { taps++; $("#taps").textContent = taps; }
+function restart() {
+  clearTimeout(arriving); state = fresh(); taps = 0; $("#taps").textContent = 0;
+  anim && anim.stop(); sheetOpen = false; app.inert = false; sheet.hidden = scrim.hidden = true; app.style.transform = app.style.borderRadius = "";
+  ["#draft", "#extra", "#neg-text", "#neg-room", "#neg-contact"].forEach(s => $(s).value = "");
+  $("#follow").checked = false; $("#contact-error").hidden = true;
+  $("#thank-wrap").hidden = true; $("#thank-btn").setAttribute("aria-expanded", "false");
+  $("#mgmt").hidden = true; $("#draft-check").textContent = "";
+  $$("[data-voice]").forEach(b => b.setAttribute("aria-pressed", b.dataset.voice === state.voice));
+  paintStars(); renderPicks(); syncFollow(); view = ""; setView("start");
+}
+function jump(where) {
+  restart();
+  if (where === "start") return;
+  const bad = where === "private" || where === "sent";
+  state.rating = bad ? 2 : 5; paintStars(); setView(bad ? "private" : "choose");
+  if (where === "sent") setView("sent");
+  if (where === "compose") openSheet("compose");
+  if (where === "copied") { state.highlights = new Set(["views", "breakfast"]); state.staff = new Set(CONFIG.staff.slice(0, 1).map(s => s.id)); renderPicks(); state.seed = bestSeed(); setDraft(compose(state.seed)); state.posted.add("google"); setView("shared"); openSheet("copied"); }
+}
+
+/* ===== Events ===== */
+document.addEventListener("click", e => {
+  const t = e.target.closest("button, a, textarea, input:not([type=checkbox])");
+  if (!t) return;
+  const d = t.dataset;
+  if (d.star) { if (e.detail === 0) { count(); rate(+d.star); } return; }
+  if (t.closest("#device") && !/^(restart|inbox|inbox-close|clear)$/.test(d.act || "") && !d.filter) count();
+
+  if (d.pos) { state.highlights.has(d.pos) ? state.highlights.delete(d.pos) : state.highlights.add(d.pos); buzz(); renderPicks(); refreshDraft(); return; }
+  if (d.neg) { state.issues.has(d.neg) ? state.issues.delete(d.neg) : state.issues.add(d.neg); buzz(); renderPicks(); return; }
+  if (d.person) { const id = d.person; state.staff.has(id) ? state.staff.delete(id) : state.staff.add(id); buzz(); renderPicks(); if (t.closest("#sheet")) refreshDraft(); return; }
+  if (d.voice) { state.voice = d.voice; $$("[data-voice]").forEach(b => b.setAttribute("aria-pressed", b === t)); refreshDraft(); return; }
+  if (d.post) {
+    if (!$("#draft").value.trim()) { e.preventDefault(); toast("Tap one thing that stood out first."); return; }
+    return post(d.post);
+  }
+  if (d.direct) return wentDirect(d.direct);
+  if (d.entry) { entry = d.entry; $$("[data-entry]").forEach(b => b.setAttribute("aria-pressed", b === t)); return restart(); }
+  if (d.jump) return jump(d.jump);
+  if (d.filter) { filter = d.filter; return renderInbox(); }
+  if (d.when) { state.remindWhen = d.when; $$("[data-when]").forEach(b => b.setAttribute("aria-pressed", b === t)); return; }
+  switch (d.act) {
+    case "compose": return openSheet("compose");
+    case "close": return closeSheet();
+    case "edit": sheetContent("compose"); refreshDraft(); sizeDraft(); return;
+    case "steps": return openSheet("copied");
+    case "rewrite": {
+      const old = $("#draft").value;
+      state.edited = false; state.seed = bestSeed(old); refreshDraft(); return;
+    }
+    case "send": return sendPrivate();
+    case "thank": { const open = $("#thank-wrap").hidden; $("#thank-wrap").hidden = !open; t.setAttribute("aria-expanded", open); if (open) requestAnimationFrame(() => $("#thank-wrap").scrollIntoView({ block: "nearest", behavior: reduced() ? "auto" : "smooth" })); return; }
+    /* Focus inside the tap, so the keyboard and the saved-number suggestion appear without a second tap. */
+    case "remind": state.remindOpen = true; renderRemind(); $("#remind-phone").focus({ preventScroll: true }); $("#remind-slot").scrollIntoView({ block: "end" }); return;
+    case "set-reminder": return setReminder();
+    case "unremind": write(STORE, read(STORE).filter(r => r.id !== state.remindId)); state.remindId = null; return renderRemind();
+    case "inbox": renderInbox(); $("#mgmt").hidden = false; return;
+    case "inbox-close": $("#mgmt").hidden = true; return;
+    case "clear": write(STORE, []); write(RECENT, []); return renderInbox();
+    case "restart": return restart();
+  }
+});
+$("#follow").addEventListener("change", () => {
+  count(); buzz(); $("#contact-error").hidden = true; syncFollow();
+  if (!$("#follow-field").hidden && !$("#neg-contact").value) $("#neg-contact").focus();
+});
+document.addEventListener("input", e => {
+  if (e.target.id !== "remind-phone" && e.target.id !== "neg-contact") return;
+  state.phone = e.target.value.trim();
+  $(e.target.id === "neg-contact" ? "#contact-error" : "#remind-error").hidden = true;
+});
+document.addEventListener("keydown", e => {
+  if (e.key !== "Enter") return;
+  if (e.target.id === "remind-phone") { e.preventDefault(); setReminder(); }
+  else if (e.target.id === "neg-contact" || e.target.id === "neg-room") e.target.blur();
+});
+$("#draft").addEventListener("input", () => { state.edited = true; sizeDraft(); syncPost(); });
+let typing;
+$("#extra").addEventListener("input", () => { clearTimeout(typing); typing = setTimeout(refreshDraft, 450); });
+$("#extra").addEventListener("keydown", e => { if (e.key === "Enter") e.target.blur(); });
+document.addEventListener("touchstart", () => {}, { passive: true }); // lets :active fire on iOS
+window.addEventListener("resize", sizeBar);
+
+/* ===== Live staff from the HRMS =====
+   Only when hrms-feed.php served the page. Checked every few seconds while the page is on screen. */
+const FEED = $('meta[name="staff-feed"]')?.content;
+let feedSeen = null, feedBusy = false;
+const feedNote = text => { $("#feed-note").textContent = text; };
+async function syncStaff() {
+  if (feedBusy || document.hidden) return;
+  feedBusy = true;
+  try {
+    const res = await fetch(FEED, { cache: "no-store", signal: AbortSignal.timeout(4000) });
+    const body = await res.json();
+    if (!res.ok) throw new Error(body.error);
+    useStaff(body.staff);
+    feedNote(`Staff are live from the local HRMS: ${body.staff.length} front-of-house.`);
+  } catch (e) {
+    feedNote(CONFIG.staff.length ? "The local HRMS is not reachable. Showing the last staff list." : "The local HRMS is not reachable, so no staff are shown.");
+  } finally { feedBusy = false; }
+}
+function useStaff(list) {
+  const signature = JSON.stringify(list);
+  if (signature === feedSeen) return;
+  feedSeen = signature; CONFIG.staff = list;
+  const picked = state.staff.size;
+  state.staff.forEach(id => list.some(s => s.id === id) || state.staff.delete(id));
+  buildStaff(); renderPicks();
+  if (picked && sheetOpen && sheetMode === "compose") refreshDraft();
+}
+
+/* ===== Boot ===== */
+$$("a[data-direct]").forEach(a => a.href = URLS[a.dataset.direct]);
+if (FEED) { CONFIG.staff = []; feedNote("Reading staff from the local HRMS."); }
+buildStars(); buildPicks(); restart();
+if (FEED) { syncStaff(); setInterval(syncStaff, 4000); document.addEventListener("visibilitychange", syncStaff); }
+function fromHash() {
+  const h = location.hash.slice(1);
+  if (h === "room" || h === "after") { entry = h; $$("[data-entry]").forEach(b => b.setAttribute("aria-pressed", b.dataset.entry === h)); restart(); }
+  else if (h === "inbox") { renderInbox(); $("#mgmt").hidden = false; }
+  else if (["choose", "compose", "copied", "private", "sent"].includes(h)) jump(h);
+}
+window.addEventListener("hashchange", fromHash);
+fromHash();
+</script>
