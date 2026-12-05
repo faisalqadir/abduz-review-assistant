@@ -215,6 +215,18 @@ input.switch:checked:active::after { transform: translateX(15px); }
 @keyframes draw { from { stroke-dashoffset: 60; } }
 
 /* ---------- Sheet ---------- */
+/* Three steps: rate, write, post or send. */
+.progress { display: flex; gap: 6px; }
+.progress i { flex: 1; height: 3px; border-radius: 999px; overflow: hidden; background: var(--fill-press); }
+.progress i::after { content: ""; display: block; height: 100%; background: var(--tint-fill); transform: scaleX(0); transform-origin: left; transition: transform .45s cubic-bezier(.2,.8,.2,1); }
+.progress[data-step="1"] i:first-child::after, .progress[data-step="2"] i:nth-child(-n+2)::after, .progress[data-step="3"] i::after { transform: none; }
+.app > .progress { position: absolute; z-index: 4; top: 0; left: 0; right: 0; height: calc(var(--top, 47px) + 34px); padding: calc(var(--top, 47px) + 24px) 24px 0; align-items: flex-start; background: var(--bg); pointer-events: none; }
+.app.landing > .progress { background: transparent; }
+.app.landing > .progress i { background: rgb(236 233 222 / .26); }
+.app.landing > .progress i::after { background: var(--logo-gold); }
+.sheet-head .progress { margin: 4px 6px 6px; }
+@media (prefers-reduced-motion: reduce) { .progress i::after { transition: none; } }
+.page:not(.fresh) { padding-top: calc(var(--top, 47px) + 46px); }
 .scrim { position: absolute; inset: 0; z-index: 20; background: rgb(15 15 14 / .5); opacity: 0; }
 .sheet { --card: var(--sheet-card); position: absolute; z-index: 30; left: 0; right: 0; bottom: 0; top: calc(var(--top, 47px) + 10px); background: var(--sheet-bg); border-radius: 24px 24px 0 0; display: flex; flex-direction: column; will-change: transform; }
 .sheet::after { content: ""; position: absolute; top: 100%; left: 0; right: 0; height: 160px; background: var(--sheet-bar-bg); }
@@ -328,6 +340,7 @@ input.switch:checked:active::after { transform: translateX(15px); }
     </div>
 
     <div class="app" id="app">
+      <div class="progress" id="progress" role="progressbar" aria-label="Progress" aria-valuemin="1" aria-valuemax="3" aria-valuenow="1" data-step="1"><i></i><i></i><i></i></div>
       <main class="page fresh" id="page">
         <div class="brand"><img class="wordmark" src="assets/abduz-wordmark-gold.svg" width="150" height="35" alt="The Abduz"><div class="lockup" role="img" aria-label="The Abduz"><img class="mark" src="assets/abduz-symbol-gold.svg" width="176" height="208" alt=""><span class="stem"></span><img class="name" src="assets/abduz-wordmark-gold.svg" width="381" height="88" alt=""></div></div>
         <header class="hero" id="hero">
@@ -401,6 +414,7 @@ input.switch:checked:active::after { transform: translateX(15px); }
           <h2 id="sheet-title" tabindex="-1">Your Review</h2>
           <button class="link" type="button" id="nav-right" data-act="close" hidden>Done</button>
         </div>
+        <div class="progress" id="sheet-progress" role="progressbar" aria-label="Progress" aria-valuemin="1" aria-valuemax="3" aria-valuenow="1" data-step="1"><i></i><i></i><i></i></div>
       </div>
 
       <div class="sheet-body" id="sheet-compose">
@@ -551,6 +565,10 @@ function tintBrowser() {
   $('meta[name="theme-color"]').content = css.getPropertyValue(view === "start" ? "--sky" : "--bg").trim();
 }
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", tintBrowser);
+function setStep(bar, step) {
+  const names = ["Rate", "Write", bar.id === "progress" && view === "sent" ? "Sent" : "Post"];
+  bar.dataset.step = step; bar.setAttribute("aria-valuenow", step); bar.setAttribute("aria-valuetext", `Step ${step} of 3: ${names[step - 1]}`);
+}
 function setView(next) {
   const hero = $("#hero"), page = $("#page"), stars = $("#stars");
   const before = hero.hidden ? null : stars.getBoundingClientRect().top;
@@ -562,6 +580,7 @@ function setView(next) {
   const landing = view === "start";
   $("#app").classList.toggle("landing", landing); $("#device").classList.toggle("landing", landing);
   tintBrowser();
+  setStep($("#progress"), landing ? 1 : result ? 3 : 2);
   $("#title").textContent = title();
   ["choose", "private", "sent", "shared"].forEach(n => {
     const el = $("#v-" + n), on = view === n;
@@ -846,6 +865,7 @@ function placeSheet(y) {
 }
 function sheetContent(mode) {
   sheetMode = mode;
+  setStep($("#sheet-progress"), mode === "compose" ? 2 : 3);
   const compose = mode === "compose", used = state.lastPlatform, other = used === "google" ? "tripadvisor" : "google";
   $("#sheet-compose").hidden = !compose; $("#sheet-copied").hidden = compose;
   $("#sheet-title").textContent = compose ? "Your Review" : "Copied";
