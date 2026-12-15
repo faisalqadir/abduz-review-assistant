@@ -95,15 +95,9 @@ h1, h2, h3, b { font-weight: 500; }
 .lockup .name { width: var(--w); aspect-ratio: 381 / 88.5; }
 .page.fresh > .brand > .wordmark { display: none; }
 .page.fresh .lockup { display: flex; }
-/* With the reminder card open the sheet is taller, so the lockup steps down to make room. */
-.page.fresh:has(#remind-phone) .lockup { --w: min(150px, 18vh); }
-.page.fresh .hero, .page.fresh #remind-slot, .app.landing .bar { background: var(--bg); animation: sheet-up .6s cubic-bezier(.2,.85,.2,1) both; }
+.page.fresh .hero, .app.landing .bar { background: var(--bg); animation: sheet-up .6s cubic-bezier(.2,.85,.2,1) both; }
 .page.fresh .hero { padding: 28px 20px 12px; border-radius: 28px 28px 0 0; }
-.page.fresh #remind-slot { margin-top: -1px; padding: 1px 20px 4px; }
-.page.fresh #remind-slot[hidden] + * { margin: 0; }
 .page.fresh .stars { padding-top: 10px; }
-.remind-btn { width: 100%; }
-.remind-btn svg { width: 19px; height: 19px; }
 @keyframes sheet-up { from { transform: translateY(64px); opacity: 0; } }
 
 /* Crane in flight, as a framed card on the thank-you screen. It glides in heading into the page. */
@@ -153,7 +147,6 @@ h1:focus, h2:focus { outline: none; }
 .list { background: var(--card); border-radius: 16px; overflow: hidden; }
 .cell { position: relative; width: 100%; min-height: 60px; display: flex; align-items: center; gap: 12px; padding: 10px 16px; border: 0; background: none; text-align: left; }
 .list > * + * { box-shadow: inset 0 1px 0 var(--sep); } /* taste-skill-ignore: iOS grouped-list separator, drawn in the brand's gold */
-#remind-slot { scroll-margin-bottom: calc(var(--bar-h, 0px) + 12px); }
 button.cell:active { background: var(--fill); }
 .cell-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .cell-text b { line-height: 1.3; }
@@ -185,7 +178,6 @@ input.switch:checked:active::after { transform: translateX(15px); }
 .person b { font-size: .8125rem; max-width: 100%; overflow-wrap: anywhere; line-height: 1.2; text-align: center; }
 .person small { font-size: .75rem; color: var(--label-2); line-height: 1.2; text-align: center; }
 .cell.people-cell { padding: 10px 0; }
-.cell.remind-go { flex-direction: column; align-items: stretch; padding-block: 12px; }
 .people-cell .people { margin: 0; width: 100%; padding: 3px 10px; }
 .people-cell .face { background: var(--fill); }
 
@@ -315,8 +307,13 @@ input.switch:checked:active::after { transform: translateX(15px); }
   body:has(#app.landing) .edge { background-color: var(--sky); }
   body:has(#app:not(.landing)) .edge, body:has(.sheet:not([hidden])) .edge, body:has(#mgmt:not([hidden])) .edge { display: none; }
 }
+/* On the server there is no demo around the app: no side panel, no drawn phone. */
+.deployed .demo, .deployed .statusbar { display: none; }
+.deployed .stage { padding: 0; gap: 0; height: 100%; min-height: 0; }
+.deployed .device { --top: var(--safe-top); width: min(480px, 100%); height: 100%; min-height: 0; border: 0; border-radius: 0; }
+.deployed .page.fresh .hero { padding-bottom: 20px; }
 @media (prefers-reduced-motion: reduce) {
-  .rise, .toast, #draft.fresh-text, .flight img, .page.fresh .hero, .page.fresh #remind-slot, .app.landing .bar { animation: fade .2s ease both; }
+  .rise, .toast, #draft.fresh-text, .flight img, .page.fresh .hero, .app.landing .bar { animation: fade .2s ease both; }
   .tick circle, .tick path { animation: none; }
   .btn, .chip, .face, .star svg, input.switch::after, .chev { transition: none; }
 }
@@ -400,7 +397,6 @@ input.switch:checked:active::after { transform: translateX(15px); }
         <section class="result" id="v-sent" hidden></section>
         <section class="result" id="v-shared" hidden></section>
 
-        <div id="remind-slot"></div>
       </main>
       <div class="bar" id="bar"></div>
     </div>
@@ -483,7 +479,7 @@ const CONFIG = {
   googleReviewUrl: "https://search.google.com/local/writereview?placeid=ChIJk-CVr3br_TgRI-mFpxEf_Ug",
   tripadvisorReviewUrl: "https://www.tripadvisor.in/UserReviewEdit-g297625-d18894396-The_Abduz-Leh_Leh_District_Ladakh.html",
   /* The hotel holds no guest details. The guest types the room number in private feedback. A phone number
-     is only ever one the guest types; sentTo stands for the number typed when asking for a reminder,
+     is only ever one the guest types; sentTo stands for the number the message was sent to,
      which is where the after-stay message goes. */
   sentTo: "+91 ••••• ••821",
   /* Front of house only. These are examples; served by hrms-feed.php, the page shows the HRMS list instead. */
@@ -517,10 +513,14 @@ const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
+/* Set only by the server package (public/index.html): real guests, real feedback, none of the demo. */
+const SEND_URL = document.querySelector('meta[name="feedback-url"]')?.content;
+if (SEND_URL) document.documentElement.classList.add("deployed");
+let sending = false;
 let entry = "room", view = "start", state, taps = 0;
 const fresh = () => ({ rating: 0, highlights: new Set(), issues: new Set(), staff: new Set(),
   voice: "i", seed: null, edited: false, posted: new Set(),
-  recordId: null, remindId: null, remindOpen: false, remindWhen: "3", phone: "", lastPlatform: "google" });
+  recordId: null, phone: "", lastPlatform: "google" });
 state = fresh();
 
 /* ===== Storage (stands in for the backend) ===== */
@@ -589,7 +589,7 @@ function setView(next) {
   });
   if (view === "sent") renderSent();
   if (view === "shared") renderShared();
-  renderRemind(); renderBar();
+  renderBar();
   if (changed) page.scrollTop = 0;
   if (changed && before !== null && !result) {
     const s = $("#app").getBoundingClientRect().width / $("#app").offsetWidth || 1;
@@ -611,44 +611,13 @@ function renderBar() {
 }
 function sizeBar() { const b = $("#bar"); $("#page").style.setProperty("--bar-h", b.hidden ? "0px" : b.offsetHeight + "px"); }
 
-const BELL_ICON = `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.900" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9a6 6 0 0 1 12 0c0 7 2 8 2 8H4s2-1 2-8M10 21h4"/></svg>`;
-const BELL = `<span class="glyph" aria-hidden="true">${BELL_ICON}</span>`;
-/* With no check-out date to go on, the guest picks when the one message arrives. */
-const WHEN = { 1: ["Tomorrow", "tomorrow"], 3: ["In 3 days", "in 3 days"], 7: ["In a week", "in a week"] };
-function renderRemind() {
-  const slot = $("#remind-slot");
-  slot.hidden = !(entry === "room" && (view === "start" || view === "choose"));
-  /* On the landing screen the reminder is one tinted button; it opens into the full card. */
-  if (view === "start" && !state.remindOpen && !state.remindId) {
-    slot.innerHTML = `<button class="btn tinted remind-btn" type="button" data-act="remind" aria-expanded="false">${BELL_ICON}Remind me later</button>`;
-    return;
-  }
-  const head = `${BELL}<span class="cell-text"><b>Remind me later</b><small>One WhatsApp with your review link.</small></span>`;
-  slot.innerHTML = state.remindId
-    ? `<div class="list"><div class="cell">${BELL}<span class="cell-text" role="status"><b>Reminder set</b><small>One WhatsApp to <span style="white-space:nowrap">${esc(state.phone)}</span> ${WHEN[state.remindWhen][1]}.</small></span><button class="link" type="button" data-act="unremind">Undo</button></div></div>`
-    : state.remindOpen
-    ? `<div class="list"><div class="cell">${head}</div>
-        <div><div class="cell"><input class="bare" id="remind-phone" type="tel" inputmode="tel" aria-label="Your WhatsApp number" placeholder="Your WhatsApp number" autocomplete="tel" enterkeyhint="done" value="${esc(state.phone)}"></div>
-        <p class="error" id="remind-error" hidden>Enter your WhatsApp number.</p></div>
-        <div class="cell remind-go"><div class="seg" role="group" aria-label="Send it">${Object.entries(WHEN).map(([k, w]) => `<button type="button" data-when="${k}" aria-pressed="${state.remindWhen === k}">${w[0]}</button>`).join("")}</div>
-        <button class="btn filled" type="button" data-act="set-reminder">Set Reminder</button></div></div>`
-    : `<div class="list"><button class="cell" type="button" data-act="remind" aria-expanded="false">${head}</button></div>`;
-}
-function setReminder() {
-  const input = $("#remind-phone");
-  state.phone = input.value.trim();
-  if (!validPhone(state.phone)) { $("#remind-error").hidden = false; input.focus(); return; }
-  state.remindId = newId(); state.remindOpen = false;
-  save({ id: state.remindId, at: new Date().toISOString(), path: "reminder", rating: state.rating || null, contact: state.phone, when: state.remindWhen, platforms: [] });
-  buzz(); renderRemind(); syncFollow();
-}
 const FLIGHT = `<figure class="flight"><img src="assets/crane-flight.webp" width="960" height="672" alt="A black-necked crane in flight"></figure>`;
 const miniStars = n => [1, 2, 3, 4, 5].map(i => `<svg class="${i <= n ? "on" : ""}" viewBox="0 0 24 24" aria-hidden="true"><path d="${STAR}"/></svg>`).join("");
 const TICK = `<svg class="tick" viewBox="0 0 84 84" aria-hidden="true"><circle cx="42" cy="42" r="40"/><path d="m25 43 12 12 23-25"/></svg>`;
-const phoneTools = `<p class="footnote phone-only">Prototype: <button class="link" type="button" data-act="inbox">management view</button> · <button class="link" type="button" data-act="restart">start over</button></p>`;
+const phoneTools = SEND_URL ? "" : `<p class="footnote phone-only">Prototype: <button class="link" type="button" data-act="inbox">management view</button> · <button class="link" type="button" data-act="restart">start over</button></p>`;
 function renderSent() {
   $("#v-sent").innerHTML = `${TICK}<h1 tabindex="-1">Thank you for telling us.</h1>
-    <p class="sub">${$("#follow").checked ? "The manager has your note and will message you on WhatsApp within 24 hours." : "Your note has gone to the manager, without your number."}</p>${phoneTools}`;
+    <p class="sub">${$("#follow").checked ? "The manager has your note and will message you on WhatsApp." : "Your note has gone to the manager, without your number."}</p>${phoneTools}`;
 }
 function renderShared() {
   const used = state.lastPlatform, other = used === "google" ? "tripadvisor" : "google";
@@ -967,11 +936,14 @@ function wentDirect(platform) {
 }
 /* The hotel holds no guest details here: a number is only ever one the guest types. */
 const validPhone = v => v.replace(/\D/g, "").length >= 8;
-function sendPrivate() {
+async function sendPrivate() {
   const follow = $("#follow").checked, ask = follow && entry === "room", contact = $("#neg-contact").value.trim();
   const bad = ask && !validPhone(contact);
   $("#contact-error").hidden = !bad;
   if (bad) { $("#neg-contact").focus({ preventScroll: true }); $("#follow-field").scrollIntoView({ block: "center" }); return; }
+  /* The thank-you shows only once the server has the note. */
+  if (SEND_URL && !(await deliver({ rating: state.rating, issues: [...state.issues], message: $("#neg-text").value.trim(),
+    room: $("#neg-room").value.trim(), phone: follow ? contact : "", staff: [...state.staff] }))) return;
   state.recordId = state.recordId || newId();
   save({ id: state.recordId, at: new Date().toISOString(), path: "private", rating: state.rating,
     chips: [...state.issues], staff: staffNames(), text: $("#neg-text").value.trim(),
@@ -979,6 +951,20 @@ function sendPrivate() {
     followUp: !follow ? null : `WhatsApp ${ask ? contact : CONFIG.sentTo}`,
     platforms: [...state.posted] });
   buzz(); setView("sent");
+}
+async function deliver(note) {
+  if (sending) return false;
+  sending = true;
+  const button = $('#bar [data-act="send"]');
+  button.disabled = true; button.textContent = "Sending…";
+  try {
+    const res = await fetch(SEND_URL, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(note), signal: AbortSignal.timeout?.(12000) });
+    if (!res.ok) throw new Error(res.status);
+    return true;
+  } catch (e) {
+    toast("That didn't send. Your note is still here, so please try again.");
+    return false;
+  } finally { sending = false; button.disabled = false; button.textContent = "Send Privately"; }
 }
 function syncFollow() {
   const room = entry === "room", on = $("#follow").checked;
@@ -1000,7 +986,7 @@ function renderInbox() {
   const rated = all.filter(r => r.rating), avg = rated.length ? (rated.reduce((s, r) => s + r.rating, 0) / rated.length).toFixed(1) : "–";
   const list = all.filter(r => filter === "all" || (filter === "private" ? r.path === "private" : r.path === "public" || r.path === "direct"));
   const tally = {}; all.forEach(r => (r.staff || []).forEach(n => tally[n] = (tally[n] || 0) + 1));
-  const kind = { public: "Drafted and opened", private: "Private feedback", direct: "Went direct", reminder: "Reminder due" };
+  const kind = { public: "Drafted and opened", private: "Private feedback", direct: "Went direct" };
   $("#mgmt").innerHTML = `<button class="link" type="button" data-act="inbox-close" style="align-self:flex-start">‹ Guest view</button>
     <h1 tabindex="-1">Feedback</h1>
     ${own.length ? "" : `<p class="footnote">Example entries. Your test submissions replace them.</p>`}
@@ -1015,7 +1001,6 @@ function renderInbox() {
       ${r.staff?.length ? `<p class="meta">Thanked: ${esc(r.staff.join(", "))}</p>` : ""}
       ${r.path === "private" ? `<p class="meta">${r.followUp ? "Wants a follow-up: " + esc(r.followUp) : "No follow-up asked. Number not shared."}</p>` : ""}
       ${r.room ? `<p class="meta">Room ${esc(r.room)}</p>` : ""}
-      ${r.path === "reminder" && r.contact ? `<p class="meta">WhatsApp ${esc(r.contact)}, ${WHEN[r.when]?.[1] || "later"}.</p>` : ""}
       ${r.platforms?.length ? `<p class="meta">Opened ${r.platforms.map(p => PLATFORM[p]).join(", ")}</p>` : ""}
     </article>`).join("")}
     ${own.length ? `<button class="link" type="button" data-act="clear">Clear test data</button>` : ""}`;
@@ -1063,7 +1048,6 @@ document.addEventListener("click", e => {
   if (d.entry) { entry = d.entry; $$("[data-entry]").forEach(b => b.setAttribute("aria-pressed", b === t)); return restart(); }
   if (d.jump) return jump(d.jump);
   if (d.filter) { filter = d.filter; return renderInbox(); }
-  if (d.when) { state.remindWhen = d.when; $$("[data-when]").forEach(b => b.setAttribute("aria-pressed", b === t)); return; }
   switch (d.act) {
     case "compose": return openSheet("compose");
     case "close": return closeSheet();
@@ -1075,10 +1059,6 @@ document.addEventListener("click", e => {
     }
     case "send": return sendPrivate();
     case "thank": { const open = $("#thank-wrap").hidden; $("#thank-wrap").hidden = !open; t.setAttribute("aria-expanded", open); if (open) requestAnimationFrame(() => $("#thank-wrap").scrollIntoView({ block: "nearest", behavior: reduced() ? "auto" : "smooth" })); return; }
-    /* Focus inside the tap, so the keyboard and the saved-number suggestion appear without a second tap. */
-    case "remind": state.remindOpen = true; renderRemind(); $("#remind-phone").focus({ preventScroll: true }); $("#remind-slot").scrollIntoView({ block: "end" }); return;
-    case "set-reminder": return setReminder();
-    case "unremind": write(STORE, read(STORE).filter(r => r.id !== state.remindId)); state.remindId = null; return renderRemind();
     case "inbox": renderInbox(); $("#mgmt").hidden = false; return;
     case "inbox-close": $("#mgmt").hidden = true; return;
     case "clear": write(STORE, []); write(RECENT, []); return renderInbox();
@@ -1090,14 +1070,13 @@ $("#follow").addEventListener("change", () => {
   if (!$("#follow-field").hidden && !$("#neg-contact").value) $("#neg-contact").focus();
 });
 document.addEventListener("input", e => {
-  if (e.target.id !== "remind-phone" && e.target.id !== "neg-contact") return;
+  if (e.target.id !== "neg-contact") return;
   state.phone = e.target.value.trim();
-  $(e.target.id === "neg-contact" ? "#contact-error" : "#remind-error").hidden = true;
+  $("#contact-error").hidden = true;
 });
 document.addEventListener("keydown", e => {
   if (e.key !== "Enter") return;
-  if (e.target.id === "remind-phone") { e.preventDefault(); setReminder(); }
-  else if (e.target.id === "neg-contact" || e.target.id === "neg-room") e.target.blur();
+  if (e.target.id === "neg-contact" || e.target.id === "neg-room") e.target.blur();
 });
 $("#draft").addEventListener("input", () => { state.edited = true; sizeDraft(); syncPost(); });
 let typing;
@@ -1107,27 +1086,27 @@ document.addEventListener("touchstart", () => {}, { passive: true }); // lets :a
 window.addEventListener("resize", sizeBar);
 
 /* ===== Live staff from the HRMS =====
-   Only when hrms-feed.php served the page. Checked every few seconds while the page is on screen. */
+   Only when the server provides a feed. The list is read once when the page opens (the server itself
+   reads the HRMS once a day) and shown in a random order for each guest. */
 const FEED = $('meta[name="staff-feed"]')?.content;
-let feedSeen = null, feedBusy = false;
+let feedBusy = false;
+const shuffled = a => { const r = a.slice(); for (let i = r.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [r[i], r[j]] = [r[j], r[i]]; } return r; };
 const feedNote = text => { $("#feed-note").textContent = text; };
 async function syncStaff() {
-  if (feedBusy || document.hidden) return;
+  if (feedBusy) return;
   feedBusy = true;
   try {
-    const res = await fetch(FEED, { cache: "no-store", signal: AbortSignal.timeout(4000) });
+    const res = await fetch(FEED, { cache: "no-store", signal: AbortSignal.timeout?.(4000) });
     const body = await res.json();
     if (!res.ok) throw new Error(body.error);
     useStaff(body.staff);
-    feedNote(`Staff are live from the local HRMS: ${body.staff.length} front-of-house.`);
+    feedNote(`Staff come from the HRMS, read once a day: ${body.staff.length} front-of-house, shown in random order.`);
   } catch (e) {
     feedNote(CONFIG.staff.length ? "The local HRMS is not reachable. Showing the last staff list." : "The local HRMS is not reachable, so no staff are shown.");
   } finally { feedBusy = false; }
 }
 function useStaff(list) {
-  const signature = JSON.stringify(list);
-  if (signature === feedSeen) return;
-  feedSeen = signature; CONFIG.staff = list;
+  CONFIG.staff = shuffled(list);
   const picked = state.staff.size;
   state.staff.forEach(id => list.some(s => s.id === id) || state.staff.delete(id));
   buildStaff(); renderPicks();
@@ -1138,8 +1117,9 @@ function useStaff(list) {
 $$("a[data-direct]").forEach(a => a.href = URLS[a.dataset.direct]);
 if (FEED) { CONFIG.staff = []; feedNote("Reading staff from the local HRMS."); }
 buildStars(); buildPicks(); restart();
-if (FEED) { syncStaff(); setInterval(syncStaff, 4000); document.addEventListener("visibilitychange", syncStaff); }
+if (FEED) syncStaff();
 function fromHash() {
+  if (SEND_URL) return;
   const h = location.hash.slice(1);
   if (h === "room" || h === "after") { entry = h; $$("[data-entry]").forEach(b => b.setAttribute("aria-pressed", b.dataset.entry === h)); restart(); }
   else if (h === "inbox") { renderInbox(); $("#mgmt").hidden = false; }
