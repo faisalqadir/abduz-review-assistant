@@ -180,6 +180,29 @@ input.switch:checked:active::after { transform: translateX(15px); }
 .cell.people-cell { padding: 10px 0; }
 .people-cell .people { margin: 0; width: 100%; padding: 3px 10px; }
 .people-cell .face { background: var(--fill); }
+/* The ten, then Search as the last stop on the same row. */
+.find-tile .face, .find-tile b { color: var(--tint); }
+.find-tile svg { width: 24px; height: 24px; }
+.find-field svg { width: 18px; height: 18px; flex: none; }
+.person.arrive .face { animation: arrive .42s cubic-bezier(.2,.85,.2,1) .1s both; }
+@keyframes arrive { from { transform: scale(.4); opacity: 0; } }
+/* Search rises over whatever is open and leaves the same way. */
+.finder { --card: var(--sheet-card); position: absolute; z-index: 45; left: 0; right: 0; bottom: 0; top: calc(var(--top, 47px) + 10px); display: flex; flex-direction: column; background: var(--sheet-bg); border-radius: 24px 24px 0 0; opacity: 0; transform: translateY(32px); transition: opacity .2s ease-out, transform .36s cubic-bezier(.2,.85,.2,1); }
+.finder.open { opacity: 1; transform: none; }
+.find-bar { display: flex; align-items: center; gap: 10px; padding: 14px 16px 10px; }
+.find-field { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px; border-radius: 12px; background: var(--card); color: var(--label-2); }
+.find-field:focus-within { outline: 2px solid var(--tint); outline-offset: -2px; }
+.find-field input { flex: 1; min-width: 0; border: 0; background: none; padding: 10px 0; color: var(--label); font: inherit; outline: none; -webkit-appearance: none; appearance: none; }
+.find-results { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 2px 16px calc(var(--kb, 0px) + max(20px, env(safe-area-inset-bottom, 0px))); }
+.find-results .face { flex: none; width: 44px; font-size: 1.375rem; background: var(--fill); }
+.found-check { flex: none; width: 22px; height: 22px; color: var(--tint); visibility: hidden; }
+[aria-pressed="true"] > .found-check { visibility: visible; }
+#find-note { padding: 22px 12px; }
+@media (prefers-reduced-motion: reduce) {
+  .finder { transform: none; transition: opacity .2s linear; }
+  .person.arrive .face { animation: fade .2s ease both; }
+}
+@media (prefers-contrast: more) { .find-field { outline: 1px solid var(--label-2); } }
 
 .field { width: 100%; border: 0; border-radius: 14px; background: var(--card); padding: 14px 16px; resize: none; min-height: 50px; }
 .field::placeholder, .bare::placeholder, #draft::placeholder { color: var(--label-2); opacity: 1; }
@@ -305,7 +328,7 @@ input.switch:checked:active::after { transform: translateX(15px); }
   html, body { background-color: var(--bg); }
   .edge { display: block; position: fixed; z-index: 1; top: 0; left: 0; right: 0; height: 28px; background-color: var(--bg); pointer-events: none; -webkit-mask-image: linear-gradient(#000 20%, transparent); mask-image: linear-gradient(#000 20%, transparent); } /* taste-skill-ignore: a mask that fades the top tint into the picture */
   body:has(#app.landing) .edge { background-color: var(--sky); }
-  body:has(#app:not(.landing)) .edge, body:has(.sheet:not([hidden])) .edge, body:has(#mgmt:not([hidden])) .edge { display: none; }
+  body:has(#app:not(.landing)) .edge, body:has(.sheet:not([hidden])) .edge, body:has(.finder:not([hidden])) .edge, body:has(#mgmt:not([hidden])) .edge { display: none; }
 }
 /* On the server there is no demo around the app: no side panel, no drawn phone. */
 .deployed .demo, .deployed .statusbar { display: none; }
@@ -378,7 +401,7 @@ input.switch:checked:active::after { transform: translateX(15px); }
               <span class="cell-text"><b>Thank someone who helped</b><small id="thank-sub">Optional</small></span>
               <svg class="chev" width="9" height="14" viewBox="0 0 9 14" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m1.500 1.500 6 5.500-6 5.500"/></svg>
             </button>
-            <div class="cell people-cell" id="thank-wrap" hidden><div class="people" data-people></div></div>
+            <div class="cell people-cell" id="thank-wrap" hidden><div class="people" data-people><button class="person find-tile" type="button" data-act="find"><span class="face" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg></span><b>Search</b></button></div></div>
           </div>
           <p class="footnote center">Only the manager sees this.</p>
         </section>
@@ -420,12 +443,23 @@ input.switch:checked:active::after { transform: translateX(15px); }
         <h3 class="section">What stood out?</h3>
         <div class="chips" id="pos-chips"></div>
         <h3 class="section" id="thank-title">Anyone to thank?</h3>
-        <div class="people" id="sheet-people" data-people></div>
+        <div class="people" id="sheet-people" data-people><button class="person find-tile" type="button" data-act="find"><span class="face" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg></span><b>Search</b></button></div>
         <input class="field" id="extra" type="text" aria-label="Your own detail" placeholder="Add your own detail (optional)" autocomplete="off" enterkeyhint="done">
       </div>
 
       <div class="sheet-body" id="sheet-copied" hidden></div>
       <div class="sheet-bar" id="sheet-bar"></div>
+    </div>
+
+    <div class="finder" id="finder" role="dialog" aria-modal="true" aria-label="Search for someone to thank" hidden>
+      <div class="find-bar">
+        <label class="find-field"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><input id="find-input" type="search" placeholder="Search by name" aria-label="Search by name" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false" enterkeyhint="done"></label>
+        <button class="link" type="button" data-act="find-cancel">Cancel</button>
+      </div>
+      <div class="find-results">
+        <p class="footnote center" id="find-note" aria-live="polite"></p>
+        <div class="list" id="find-list" hidden></div>
+      </div>
     </div>
 
     <section class="inbox" id="mgmt" aria-label="Management view" hidden></section>
@@ -471,13 +505,32 @@ const CONFIG = {
      is only ever one the guest types; sentTo stands for the number the message was sent to,
      which is where the after-stay message goes. */
   sentTo: "+91 ••••• ••821",
-  /* Front of house only. These are examples; served by hrms-feed.php, the page shows the HRMS list instead. */
+  /* Front of house only. Invented sample names; served by hrms-feed.php, the page shows the HRMS list instead. */
   staff: [
     { id: "ex-tenzin", name: "Tenzin", role: "Front desk", team: "the front desk" },
     { id: "ex-dolma", name: "Dolma", role: "Front desk", team: "the front desk" },
+    { id: "ex-rigzin", name: "Rigzin", role: "Front desk", team: "the front desk" },
+    { id: "ex-diskit", name: "Diskit", role: "Front desk", team: "the front desk" },
+    { id: "ex-imran", name: "Imran", role: "Front desk", team: "the front desk" },
+    { id: "ex-priya", name: "Priya", role: "Front desk", team: "the front desk" },
     { id: "ex-stanzin", name: "Stanzin", role: "Housekeeping", team: "housekeeping" },
+    { id: "ex-padma", name: "Padma", role: "Housekeeping", team: "housekeeping" },
+    { id: "ex-sonam", name: "Sonam", role: "Housekeeping", team: "housekeeping" },
+    { id: "ex-chosdon", name: "Chosdon", role: "Housekeeping", team: "housekeeping" },
+    { id: "ex-kunzes", name: "Kunzes", role: "Housekeeping", team: "housekeeping" },
+    { id: "ex-meera", name: "Meera", role: "Housekeeping", team: "housekeeping" },
     { id: "ex-rahul", name: "Rahul", role: "Travel desk", team: "the travel desk" },
-    { id: "ex-aamir", name: "Aamir", role: "F&B service", team: "the restaurant" }
+    { id: "ex-jigmet", name: "Jigmet", role: "Travel desk", team: "the travel desk" },
+    { id: "ex-norbu", name: "Norbu", role: "Travel desk", team: "the travel desk" },
+    { id: "ex-angchuk", name: "Angchuk", role: "Travel desk", team: "the travel desk" },
+    { id: "ex-farida", name: "Farida", role: "Travel desk", team: "the travel desk" },
+    { id: "ex-aamir", name: "Aamir", role: "F&B service", team: "the restaurant" },
+    { id: "ex-deldan", name: "Deldan", role: "F&B service", team: "the restaurant" },
+    { id: "ex-lobzang", name: "Lobzang", role: "F&B service", team: "the restaurant" },
+    { id: "ex-yangchen", name: "Yangchen", role: "F&B service", team: "the restaurant" },
+    { id: "ex-namgyal", name: "Namgyal", role: "F&B service", team: "the restaurant" },
+    { id: "ex-skalzang", name: "Skalzang", role: "F&B service", team: "the restaurant" },
+    { id: "ex-suresh", name: "Suresh", role: "F&B service", team: "the restaurant" }
   ],
   positives: [
     { id: "views", label: "Views", phrases: ["the views", "the mountain views", "the views from the property"] },
@@ -667,11 +720,17 @@ function buildPicks() {
 }
 /* Names, teams and photos may come from the HRMS, so all of them are escaped. */
 const face = s => s.photo ? `<img src="${esc(s.photo)}" alt="" data-initial="${esc(s.name[0])}">` : esc(s.name[0]);
+/* The grid holds ten of the team, picked at random for each visit. Someone found by search takes the
+   place of the last face not chosen, so nothing else moves. */
+const SHOWN = 10;
+let shown = [];
+const byId = id => CONFIG.staff.find(s => s.id === id);
 function buildStaff() {
   const focused = document.activeElement?.dataset?.person, focusedIn = document.activeElement?.closest?.("[data-people]");
   $$("[data-people]").forEach(g => {
-    const at = g.scrollLeft;
-    g.innerHTML = CONFIG.staff.map(s => `<button class="person" type="button" data-person="${esc(s.id)}" aria-pressed="false"><span class="face" aria-hidden="true">${face(s)}</span><b>${esc(s.name)}</b><small>${esc(s.role)}</small></button>`).join("");
+    const at = g.scrollLeft, tile = $(".find-tile", g);
+    $$("[data-person]", g).forEach(b => b.remove());
+    tile.insertAdjacentHTML("beforebegin", shown.map(byId).filter(Boolean).map(s => `<button class="person" type="button" data-person="${esc(s.id)}" aria-pressed="false"><span class="face" aria-hidden="true">${face(s)}</span><b>${esc(s.name)}</b><small>${esc(s.role)}</small></button>`).join(""));
     g.scrollLeft = at;
     if (g === focusedIn) $$("[data-person]", g).find(b => b.dataset.person === focused)?.focus({ preventScroll: true });
   });
@@ -698,6 +757,70 @@ function thankList(people) {
   const groups = [...teams].map(([team, names]) => `${joinList(names)} from ${team}`);
   return groups.length > 1 ? groups.slice(0, -1).join(", ") + ", and " + groups[groups.length - 1] : groups[0] || "";
 }
+
+/* ===== Search by name ===== */
+const finder = $("#finder"), findInput = $("#find-input");
+const CHECK = `<svg class="found-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.600" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.500 4.500 4.500L19 7.500"/></svg>`;
+let finding = null, finderTimer;
+const fold = t => t.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase().trim();
+/* Names that begin with what was typed come first, then names that merely contain it. */
+function matches(query) {
+  const q = fold(query);
+  if (!q) return [];
+  const rank = p => { const n = fold(p.name); return n.split(/\s+/).some(w => w.startsWith(q)) ? 0 : n.includes(q) ? 1 : 2; };
+  return CONFIG.staff.filter(p => rank(p) < 2).sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
+}
+function renderFound() {
+  const found = matches(findInput.value), list = $("#find-list"), note = $("#find-note");
+  list.hidden = !found.length;
+  list.innerHTML = found.map(p => `<button class="cell" type="button" data-find="${esc(p.id)}" aria-pressed="${state.staff.has(p.id)}"><span class="face" aria-hidden="true">${face(p)}</span><span class="cell-text"><b>${esc(p.name)}</b><small>${esc(p.role)}</small></span>${CHECK}</button>`).join("");
+  note.hidden = !!found.length;
+  note.textContent = fold(findInput.value) ? "No one by that name. Try the first few letters." : "Type the first letters of their name.";
+}
+function openFinder(from) {
+  finding = from; clearTimeout(finderTimer);
+  findInput.value = ""; renderFound();
+  finder.hidden = false; app.inert = sheet.inert = true;
+  void finder.offsetWidth; finder.classList.add("open");
+  findInput.focus({ preventScroll: true }); // still inside the tap, so the phone keyboard opens
+}
+function closeFinder() {
+  if (!finding) return;
+  const from = finding;
+  finding = null; finder.classList.remove("open"); findInput.blur();
+  app.inert = sheetOpen; sheet.inert = false;
+  from.isConnected && from.focus({ preventScroll: true });
+  finderTimer = setTimeout(() => finder.hidden = true, 360);
+}
+function choose(id) {
+  if (!finding) return;
+  const inSheet = !!finding.closest("#sheet"), row = finding.closest("[data-people]");
+  state.staff.add(id);
+  if (!shown.includes(id)) {
+    let i = shown.length - 1;
+    while (i >= 0 && state.staff.has(shown[i])) i--;
+    i < 0 ? shown.push(id) : shown[i] = id;
+    buildStaff();
+    $$(`[data-person="${CSS.escape(id)}"]`).forEach(b => b.classList.add("arrive"));
+  }
+  renderPicks(); closeFinder(); buzz();
+  /* Bring whoever was chosen into view, if the row has them off to one side. */
+  const b = $(`[data-person="${CSS.escape(id)}"]`, row);
+  const at = b.getBoundingClientRect(), box = row.getBoundingClientRect();
+  if (at.left < box.left || at.right > box.right) row.scrollLeft += at.left - box.left - (box.width - at.width) / 2;
+  if (inSheet) refreshDraft();
+}
+findInput.addEventListener("input", renderFound);
+findInput.addEventListener("keydown", e => {
+  if (e.key !== "Enter") return;
+  const found = matches(findInput.value);
+  found.length === 1 ? choose(found[0].id) : findInput.blur();
+});
+document.addEventListener("animationend", e => e.target.closest?.(".person")?.classList.remove("arrive"));
+/* Keep the last results reachable above the phone keyboard. */
+const fitKeyboard = () => finder.style.setProperty("--kb", Math.max(0, finder.getBoundingClientRect().bottom - visualViewport.offsetTop - visualViewport.height) + "px");
+window.visualViewport?.addEventListener("resize", fitKeyboard);
+window.visualViewport?.addEventListener("scroll", fitKeyboard);
 
 /* ===== Drafting =====
    Mock of the backend generator (see review-generator-spec.md). A seed fixes tone, structure and
@@ -882,8 +1005,8 @@ function release(e) {
 }
 grab.addEventListener("pointerup", release);
 grab.addEventListener("pointercancel", release);
-scrim.addEventListener("click", () => closeSheet());
-document.addEventListener("keydown", e => { if (e.key === "Escape") { if (!$("#mgmt").hidden) $("#mgmt").hidden = true; else closeSheet(); } });
+scrim.addEventListener("click", () => finding ? closeFinder() : closeSheet());
+document.addEventListener("keydown", e => { if (e.key === "Escape") { if (finding) closeFinder(); else if (!$("#mgmt").hidden) $("#mgmt").hidden = true; else closeSheet(); } });
 
 /* ===== Copy and post ===== */
 function legacyCopy(text) {
@@ -1012,6 +1135,7 @@ document.addEventListener("click", e => {
 
   if (d.pos) { state.highlights.has(d.pos) ? state.highlights.delete(d.pos) : state.highlights.add(d.pos); buzz(); renderPicks(); refreshDraft(); return; }
   if (d.neg) { state.issues.has(d.neg) ? state.issues.delete(d.neg) : state.issues.add(d.neg); buzz(); renderPicks(); return; }
+  if (d.find) return choose(d.find);
   if (d.person) { const id = d.person; state.staff.has(id) ? state.staff.delete(id) : state.staff.add(id); buzz(); renderPicks(); if (t.closest("#sheet")) refreshDraft(); return; }
   if (d.voice) { state.voice = d.voice; $$("[data-voice]").forEach(b => b.setAttribute("aria-pressed", b === t)); refreshDraft(); return; }
   if (d.post) {
@@ -1032,6 +1156,8 @@ document.addEventListener("click", e => {
       state.edited = false; state.seed = bestSeed(old); refreshDraft(); return;
     }
     case "send": return sendPrivate();
+    case "find": return openFinder(t);
+    case "find-cancel": return closeFinder();
     case "thank": { const open = $("#thank-wrap").hidden; $("#thank-wrap").hidden = !open; t.setAttribute("aria-expanded", open); if (open) requestAnimationFrame(() => $("#thank-wrap").scrollIntoView({ block: "nearest", behavior: reduced() ? "auto" : "smooth" })); return; }
     case "inbox": renderInbox(); $("#mgmt").hidden = false; return;
     case "inbox-close": $("#mgmt").hidden = true; return;
@@ -1069,6 +1195,7 @@ async function syncStaff() {
 }
 function useStaff(list) {
   CONFIG.staff = shuffled(list);
+  shown = CONFIG.staff.slice(0, SHOWN).map(s => s.id);
   const picked = state.staff.size;
   state.staff.forEach(id => list.some(s => s.id === id) || state.staff.delete(id));
   buildStaff(); renderPicks();
@@ -1078,6 +1205,8 @@ function useStaff(list) {
 /* ===== Boot ===== */
 $$("a[data-direct]").forEach(a => a.href = URLS[a.dataset.direct]);
 if (FEED) { CONFIG.staff = []; feedNote("Reading staff from the local HRMS."); }
+CONFIG.staff = shuffled(CONFIG.staff);
+shown = CONFIG.staff.slice(0, SHOWN).map(s => s.id);
 buildStars(); buildPicks(); restart();
 if (FEED) syncStaff();
 function fromHash() {
