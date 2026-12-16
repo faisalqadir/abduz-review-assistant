@@ -403,7 +403,7 @@ input.switch:checked:active::after { transform: translateX(15px); }
             </button>
             <div class="cell people-cell" id="thank-wrap" hidden><div class="people" data-people><button class="person find-tile" type="button" data-act="find"><span class="face" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg></span><b>Search</b></button></div></div>
           </div>
-          <p class="footnote center">Only the manager sees this.</p>
+          <p class="footnote center">Only the General Manager sees this.</p>
         </section>
 
         <section class="result" id="v-sent" hidden></section>
@@ -659,7 +659,7 @@ const TICK = `<svg class="tick" viewBox="0 0 84 84" aria-hidden="true"><circle c
 const phoneTools = SEND_URL ? "" : `<p class="footnote phone-only">Prototype: <button class="link" type="button" data-act="inbox">management view</button> · <button class="link" type="button" data-act="restart">start over</button></p>`;
 function renderSent() {
   $("#v-sent").innerHTML = `${TICK}<h1 tabindex="-1">Thank you for telling us.</h1>
-    <p class="sub">Your note has gone to the manager.</p>${phoneTools}`;
+    <p class="sub">Your note has gone to the General Manager.</p>${phoneTools}`;
 }
 function renderShared() {
   const used = state.lastPlatform, other = used === "google" ? "tripadvisor" : "google";
