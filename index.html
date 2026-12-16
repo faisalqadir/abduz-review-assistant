@@ -374,17 +374,6 @@ input.switch:checked:active::after { transform: translateX(15px); }
           <textarea class="field" id="neg-text" rows="3" aria-label="What happened" placeholder="Tell us what happened (optional)"></textarea>
           <div class="list">
             <div class="cell"><input class="bare" id="neg-room" type="text" inputmode="numeric" maxlength="6" aria-label="Your room number (optional)" placeholder="Your room number (optional)" autocomplete="off" enterkeyhint="done"></div>
-            <label class="cell" for="follow">
-              <span class="cell-text"><b>Let the manager follow up</b><small id="follow-sub"></small></span>
-              <input class="switch" type="checkbox" role="switch" id="follow">
-            </label>
-            <div class="cell" id="follow-detail" hidden>
-              <span class="cell-text"><small>We'll reply on WhatsApp to the number this message was sent to.</small></span>
-            </div>
-            <div id="follow-field" hidden>
-              <div class="cell"><input class="bare" id="neg-contact" type="tel" inputmode="tel" aria-label="Your WhatsApp number" placeholder="Your WhatsApp number" autocomplete="tel" enterkeyhint="done"></div>
-              <p class="error" id="contact-error" hidden>Enter your WhatsApp number, or switch follow-up off.</p>
-            </div>
             <button class="cell" type="button" data-act="thank" id="thank-btn" aria-expanded="false">
               <span class="cell-text"><b>Thank someone who helped</b><small id="thank-sub">Optional</small></span>
               <svg class="chev" width="9" height="14" viewBox="0 0 9 14" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m1.500 1.500 6 5.500-6 5.500"/></svg>
@@ -617,7 +606,7 @@ const TICK = `<svg class="tick" viewBox="0 0 84 84" aria-hidden="true"><circle c
 const phoneTools = SEND_URL ? "" : `<p class="footnote phone-only">Prototype: <button class="link" type="button" data-act="inbox">management view</button> · <button class="link" type="button" data-act="restart">start over</button></p>`;
 function renderSent() {
   $("#v-sent").innerHTML = `${TICK}<h1 tabindex="-1">Thank you for telling us.</h1>
-    <p class="sub">${$("#follow").checked ? "The manager has your note and will message you on WhatsApp." : "Your note has gone to the manager, without your number."}</p>${phoneTools}`;
+    <p class="sub">Your note has gone to the manager.</p>${phoneTools}`;
 }
 function renderShared() {
   const used = state.lastPlatform, other = used === "google" ? "tripadvisor" : "google";
@@ -937,18 +926,13 @@ function wentDirect(platform) {
 /* The hotel holds no guest details here: a number is only ever one the guest types. */
 const validPhone = v => v.replace(/\D/g, "").length >= 8;
 async function sendPrivate() {
-  const follow = $("#follow").checked, ask = follow && entry === "room", contact = $("#neg-contact").value.trim();
-  const bad = ask && !validPhone(contact);
-  $("#contact-error").hidden = !bad;
-  if (bad) { $("#neg-contact").focus({ preventScroll: true }); $("#follow-field").scrollIntoView({ block: "center" }); return; }
   /* The thank-you shows only once the server has the note. */
   if (SEND_URL && !(await deliver({ rating: state.rating, issues: [...state.issues], message: $("#neg-text").value.trim(),
-    room: $("#neg-room").value.trim(), phone: follow ? contact : "", staff: [...state.staff] }))) return;
+    room: $("#neg-room").value.trim(), staff: [...state.staff] }))) return;
   state.recordId = state.recordId || newId();
   save({ id: state.recordId, at: new Date().toISOString(), path: "private", rating: state.rating,
     chips: [...state.issues], staff: staffNames(), text: $("#neg-text").value.trim(),
     room: $("#neg-room").value.trim(),
-    followUp: !follow ? null : `WhatsApp ${ask ? contact : CONFIG.sentTo}`,
     platforms: [...state.posted] });
   buzz(); setView("sent");
 }
@@ -966,18 +950,10 @@ async function deliver(note) {
     return false;
   } finally { sending = false; button.disabled = false; button.textContent = "Send Privately"; }
 }
-function syncFollow() {
-  const room = entry === "room", on = $("#follow").checked;
-  $("#follow-sub").textContent = on ? "Switch off to send without your details." : room ? "On WhatsApp. Shares your number." : "On WhatsApp, to the number we messaged.";
-  $("#follow-field").hidden = !(on && room);
-  $("#follow-detail").hidden = !(on && !room);
-  if (on && room && !$("#neg-contact").value) $("#neg-contact").value = state.phone;
-}
-
 /* ===== Management view ===== */
 const EXAMPLES = [
   { id: "ex1", example: true, at: "2026-12-03T09:12:00", path: "public", rating: 5, chips: ["Views", "Breakfast"], staff: ["Tenzin"], text: "We had such a lovely stay at The Abduz. Highlights for us were the mountain views and a generous breakfast. Thank you to Tenzin from the front desk.", platforms: ["google"] },
-  { id: "ex2", example: true, at: "2026-12-02T18:40:00", path: "private", rating: 2, chips: ["Hot water", "Wait times"], staff: ["Stanzin"], text: "No hot water on the second morning and it took 40 minutes for someone to come and look.", room: "204", followUp: "WhatsApp +91 ••••• ••821", platforms: [] },
+  { id: "ex2", example: true, at: "2026-12-02T18:40:00", path: "private", rating: 2, chips: ["Hot water", "Wait times"], staff: ["Stanzin"], text: "No hot water on the second morning and it took 40 minutes for someone to come and look.", room: "204", platforms: [] },
   { id: "ex3", example: true, at: "2026-12-01T07:05:00", path: "direct", rating: 4, platforms: ["tripadvisor"] }
 ];
 let filter = "all";
@@ -999,7 +975,6 @@ function renderInbox() {
       ${r.chips?.length ? `<p class="meta">${esc(r.chips.join(" · "))}</p>` : ""}
       ${r.text ? `<p>${esc(r.text)}</p>` : ""}
       ${r.staff?.length ? `<p class="meta">Thanked: ${esc(r.staff.join(", "))}</p>` : ""}
-      ${r.path === "private" ? `<p class="meta">${r.followUp ? "Wants a follow-up: " + esc(r.followUp) : "No follow-up asked. Number not shared."}</p>` : ""}
       ${r.room ? `<p class="meta">Room ${esc(r.room)}</p>` : ""}
       ${r.platforms?.length ? `<p class="meta">Opened ${r.platforms.map(p => PLATFORM[p]).join(", ")}</p>` : ""}
     </article>`).join("")}
@@ -1011,12 +986,11 @@ function count() { taps++; $("#taps").textContent = taps; }
 function restart() {
   clearTimeout(arriving); state = fresh(); taps = 0; $("#taps").textContent = 0;
   anim && anim.stop(); sheetOpen = false; app.inert = false; sheet.hidden = scrim.hidden = true; app.style.transform = app.style.borderRadius = "";
-  ["#draft", "#extra", "#neg-text", "#neg-room", "#neg-contact"].forEach(s => $(s).value = "");
-  $("#follow").checked = false; $("#contact-error").hidden = true;
+  ["#draft", "#extra", "#neg-text", "#neg-room"].forEach(s => $(s).value = "");
   $("#thank-wrap").hidden = true; $("#thank-btn").setAttribute("aria-expanded", "false");
   $("#mgmt").hidden = true; $("#draft-check").textContent = "";
   $$("[data-voice]").forEach(b => b.setAttribute("aria-pressed", b.dataset.voice === state.voice));
-  paintStars(); renderPicks(); syncFollow(); view = ""; setView("start");
+  paintStars(); renderPicks(); view = ""; setView("start");
 }
 function jump(where) {
   restart();
@@ -1065,19 +1039,7 @@ document.addEventListener("click", e => {
     case "restart": return restart();
   }
 });
-$("#follow").addEventListener("change", () => {
-  count(); buzz(); $("#contact-error").hidden = true; syncFollow();
-  if (!$("#follow-field").hidden && !$("#neg-contact").value) $("#neg-contact").focus();
-});
-document.addEventListener("input", e => {
-  if (e.target.id !== "neg-contact") return;
-  state.phone = e.target.value.trim();
-  $("#contact-error").hidden = true;
-});
-document.addEventListener("keydown", e => {
-  if (e.key !== "Enter") return;
-  if (e.target.id === "neg-contact" || e.target.id === "neg-room") e.target.blur();
-});
+document.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.id === "neg-room") e.target.blur(); });
 $("#draft").addEventListener("input", () => { state.edited = true; sizeDraft(); syncPost(); });
 let typing;
 $("#extra").addEventListener("input", () => { clearTimeout(typing); typing = setTimeout(refreshDraft, 450); });
